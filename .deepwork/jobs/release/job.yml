@@ -45,6 +45,32 @@ step_arguments:
   - name: changelog_file
     description: "The final detailed changelog file at releases/<version>_changes.md"
     type: file_path
+
+  - name: blog_post_file
+    description: "The blog post file at releases/<version>_blog.md"
+    type: file_path
+    review:
+      strategy: individual
+      instructions: |
+        Evaluate the blog post against these criteria:
+
+        - **Four sections present**: Overview, Details, Secret Changes, Public Changelog.
+
+        - **Overview quality**: Should lead with the biggest change(s) and be
+          compelling enough to hook a developer reader. Should not just list
+          everything.
+
+        - **Details section**: Each entry should be interesting and substantive,
+          not just a restatement of the changelog. Should explain *why* a
+          developer would care.
+
+        - **Secret Changes accuracy**: Every item must be genuinely undocumented
+          (not in the official changelog). Cross-check against the Official
+          Changelog Entry in the changelog_file.
+
+        - **Public Changelog categorization**: Every official changelog item
+          should appear under one of the 12 standard categories. No items
+          should be missing or miscategorized.
     review:
       strategy: individual
       instructions: |
@@ -91,6 +117,36 @@ workflows:
 
       The Python script for gathering data lives at `scripts/gather_release_data.py`.
       Dependencies are managed via nix flakes.
+
+      ## Change Categories
+
+      Use these categories when classifying changes across all steps:
+
+      1. **Permissions & Security** — Bash permission rules, sandboxing, deny/allow
+         enforcement, command injection fixes, agent permission inheritance
+      2. **Loop, Scheduling & Autonomous Operation** — /loop modes, cron scheduling,
+         ScheduleWakeup, autonomous loop check, self-pacing, cloud-first scheduling
+      3. **Memory & Dream System** — Dream consolidation, pruning, team memories,
+         /dream scheduling, memory file handling
+      4. **Communication & Output Style** — System prompts governing Claude's text
+         output, summaries, update cadence, prose style, code comment policy
+      5. **Session Management & Resume** — --resume/--continue, session recovery,
+         conversation context, /btw, /context, session picker
+      6. **Agent & Subagent Infrastructure** — Fork guidelines, subagent tool
+         inheritance, worktree access, /agents UI, background agent error reporting
+      7. **MCP & Plugin Ecosystem** — MCP OAuth, MCP serve, plugin resolution,
+         /plugin commands, /reload-plugins, skills frontmatter, /mcp menu
+      8. **Authentication & Provider Support** — Vertex AI, Bedrock, OS CA certs,
+         third-party provider support, /login OAuth
+      9. **SDK & API** — Claude API/SDK skill, Managed Agents, SDK query(),
+         advisor tool, prompt caching guidance
+      10. **UI, Input & Rendering** �� Fullscreen mode, URL copying, file-edit diffs,
+          rendering flicker, scrollback, footer indicators, Vim mode, keyboard
+          protocol, voice mode, keybindings
+      11. **Observability & Diagnostics** — Monitor tool, OTEL tracing, TRACEPARENT,
+          /insights, hook error reporting, transcript token usage
+      12. **Configuration & Settings** — settings.json resilience, env vars
+          (PERFORCE_MODE, DISABLE_COMPACT, etc.), status line, managed settings
 
     steps:
       - name: update_tool_inventory
@@ -239,8 +295,12 @@ workflows:
           For each unannounced change:
           - Describe what changed
           - Quote the relevant diff context
-          - Categorize it (e.g., prompt tuning, new capability, removed feature,
-            behavioral change, bug fix, etc.)
+          - Categorize it using the categories from the common job info
+          - **For new prompts/skills that introduce usable functionality**,
+            include a brief "How to use it" example showing what a user would
+            type or do to trigger the new behavior. For example, if a new
+            `/loop` dynamic mode was added, show `/loop check the deploy`
+            and explain what happens.
 
           **Important**: Be rigorous about classification. A change is only
           "unannounced" if it genuinely has no corresponding mention in the
@@ -270,6 +330,75 @@ workflows:
           changelog_file:
             required: true
 
+      - name: write_blog_post
+        instructions: |
+          Read the changelog file from the previous step and create a blog post
+          aimed at developers who want to know what's new in this Claude Code
+          release.
+
+          **Output file**: `releases/<version>_blog.md`
+          (Use the resolved_version for the filename.)
+
+          ## File Structure
+
+          ### 1. Overview
+
+          A short, punchy opening (2-4 paragraphs) that highlights the biggest
+          change(s) in this release. Lead with what matters most. If the release
+          is dominated by one major new capability, lead with that. If it's a
+          grab-bag of fixes, say so honestly. Write for a developer scanning
+          their feed — the first sentence should tell them whether to keep
+          reading.
+
+          ### 2. Details
+
+          Pick the most interesting changes (both official and unannounced) and
+          write them up in a way that's engaging to developers. Each entry should:
+          - Have a descriptive heading
+          - Explain what changed and *why a developer would care*
+          - Include usage examples where applicable (especially for new prompts
+            or skills that introduce usable functionality)
+          - Reference specific diff evidence where it adds value
+
+          Don't cover everything — be selective. 3-8 entries depending on the
+          size of the release. Skip trivial fixes and minor prompt tuning unless
+          they have interesting implications.
+
+          ### 3. Secret Changes
+
+          Document the unannounced changes with solid detail. Use the
+          "Unannounced Changes" section from the changelog file as your source.
+          For each:
+          - Describe what changed in plain language
+          - Explain the practical impact on users
+          - Quote the key diff evidence
+          - Categorize it using the standard categories from the common job info
+
+          This is the unique value of the blog — things developers can't find
+          in the official changelog.
+
+          ### 4. Public Changelog
+
+          Reproduce every item from the official changelog, but organize them
+          under the 12 standard categories from the common job info. Each
+          category gets a heading. Categories with no items are omitted.
+          Within each category, reproduce the official text as bullet points.
+
+          This gives readers a categorized view that's easier to scan than
+          the flat list Anthropic publishes.
+        inputs:
+          changelog_file:
+            required: true
+          raw_changelog:
+            required: true
+          raw_piebald_diff:
+            required: true
+          resolved_version:
+            required: true
+        outputs:
+          blog_post_file:
+            required: true
+
     post_workflow_instructions: |
-      The detailed changelog has been created. Review the file in `releases/`
-      and consider committing it to the repository.
+      The detailed changelog and blog post have been created. Review the files
+      in `releases/` and consider committing them to the repository.

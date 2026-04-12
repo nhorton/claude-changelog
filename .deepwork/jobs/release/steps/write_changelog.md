@@ -67,9 +67,15 @@ Reference specific files and diff hunks from the Piebald data.]
 
 ### [Descriptive title for unannounced change 1]
 
-**Category**: [prompt tuning | new capability | removed feature | behavioral change | bug fix | configuration change | other]
+**Category**: [Use one of the 12 standard categories from the common job info]
 
 [Description of what changed and its likely impact.]
+
+**How to use it**: [For new prompts/skills that introduce usable functionality,
+show what a user would type or do to trigger the behavior. For example:
+`/loop check the deploy` — Claude self-paces, checking more frequently when
+things are active and backing off when idle. Omit this section for changes
+that don't introduce user-facing functionality.]
 
 **Evidence from extracted strings:**
 > [Quoted diff context showing the change]
@@ -96,7 +102,8 @@ Some versions have no official changelog entry (common for minor/patch releases)
 - The Details section references specific diffs, not just repeating official text
 - The Unannounced section contains only changes genuinely absent from the official changelog — false positives (listing announced changes as unannounced) are a serious error
 - Claims reference specific file changes or string diffs as evidence
-- Each unannounced change has a category label
+- Each unannounced change has a category from the 12 standard categories
+- New user-facing functionality includes a "How to use it" example
 - Trivial changes (whitespace, ccVersion bumps) are excluded from the Unannounced section
 
 ## Context
