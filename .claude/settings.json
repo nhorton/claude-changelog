@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch",
+      "Bash(python3:*)",
+      "Bash(python:*)",
+      "Bash(chmod:*)",
+      "Bash(mkdir:*)",
+      "Bash(ls:*)",
+      "Bash(wc:*)",
+      "Bash(head:*)",
+      "Bash(find:*)",
+      "Bash(curl:*)",
+      "Bash(git ls-remote:*)",
+      "Bash(*/make_new_job.sh:*)",
+      "mcp__plugin_deepwork_deepwork__get_workflows",
+      "mcp__plugin_deepwork_deepwork__start_workflow",
+      "mcp__plugin_deepwork_deepwork__finished_step",
+      "mcp__plugin_deepwork_deepwork__mark_review_as_passed",
+      "mcp__plugin_deepwork_deepwork__abort_workflow",
+      "mcp__plugin_deepwork_deepwork__go_to_step",
+      "mcp__plugin_deepwork_deepwork__get_session_job"
+    ]
+  }
+}
