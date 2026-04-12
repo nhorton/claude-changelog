@@ -1,8 +1,8 @@
 v2.1.104
 
-# Main Agent — Built-in Tools
+# Built-in Tool Details
 
-## Default Tools
+## Main-Agent-Only Default Tools
 
 ### Agent
 
@@ -41,129 +41,6 @@ Available agent types and the tools they have access to:
 - Brief the agent like a smart colleague who just walked in — explain what, why, what you've learned, enough context for judgment calls.
 - Never delegate understanding — don't write "based on your findings, fix the bug." Include file paths, line numbers, what specifically to change.
 
-### Bash
-
-Executes a given bash command and returns its output. Working directory persists between commands, but shell state does not. Shell environment initialized from user profile.
-
-**Parameters**
-```
-  command: string (required) — The command to execute
-  description: string — Clear description of what the command does
-  timeout: number — Optional timeout in milliseconds (max 600000, default 120000)
-  run_in_background: boolean — Run command in background
-  rerun: string — Rerun a prior command by alias (e.g. 'b3')
-  dangerouslyDisableSandbox: boolean — Override sandbox mode
-```
-
-**Behavioral Instructions**
-- Do NOT use Bash when a dedicated tool exists:
-  - File search: use Glob (NOT find or ls)
-  - Content search: use Grep (NOT grep or rg)
-  - Read files: use Read (NOT cat/head/tail)
-  - Edit files: use Edit (NOT sed/awk)
-  - Write files: use Write (NOT echo >/cat <<EOF)
-- To rerun a prior command exactly, emit `{rerun:'bN'}` from the result footer instead of retyping.
-- Always quote file paths containing spaces with double quotes.
-- Try to maintain cwd by using absolute paths and avoiding `cd`.
-- `sleep N` as the first command with N >= 2 is blocked.
-- When issuing multiple commands:
-  - Independent commands: make multiple parallel Bash tool calls in a single message.
-  - Sequential dependent: chain with `&&`.
-  - Sequential don't-care-if-fail: use `;`.
-  - Do NOT use newlines to separate commands.
-- For `run_in_background`: do not need `&` at end; notified on completion; do not poll or sleep.
-- Git safety protocol:
-  - NEVER update the git config.
-  - NEVER run destructive git commands unless user explicitly requests.
-  - NEVER skip hooks (--no-verify) or bypass signing unless user explicitly asks.
-  - CRITICAL: Always create NEW commits rather than amending, unless user explicitly requests amend.
-  - Prefer adding specific files by name rather than `git add -A` or `git add .`.
-  - NEVER commit unless user explicitly asks.
-
-### Edit
-
-Performs exact string replacements in files. Requires prior Read of the file. Edit will FAIL if old_string is not unique — provide more context or use replace_all.
-
-**Parameters**
-```
-  file_path: string (required) — Absolute path to the file to modify
-  old_string: string (required) — The text to replace
-  new_string: string (required) — The replacement text (must differ from old_string)
-  replace_all: boolean (default false) — Replace all occurrences
-```
-
-**Behavioral Instructions**
-- You must use Read at least once in the conversation before editing. Tool will error if you attempt an edit without reading.
-- When editing text from Read output, preserve exact indentation (tabs/spaces) as it appears AFTER the line number prefix. The line number prefix format is: line number + tab. Everything after that is actual file content to match. Never include any part of the line number prefix in old_string or new_string.
-- ALWAYS prefer editing existing files. NEVER write new files unless explicitly required.
-- Only use emojis if the user explicitly requests it.
-- Use `replace_all` for replacing and renaming strings across the file (e.g., renaming a variable).
-
-### Glob
-
-Fast file pattern matching tool that works with any codebase size. Supports glob patterns like `**/*.js` or `src/**/*.ts`. Returns matching file paths sorted by modification time.
-
-**Parameters**
-```
-  pattern: string (required) — The glob pattern to match files against
-  path: string — Directory to search in (defaults to cwd; omit for default, do NOT enter "undefined" or "null")
-```
-
-**Behavioral Instructions**
-- Use this when you need to find files by name patterns.
-- When doing an open-ended search that may require multiple rounds of globbing and grepping, use the Agent tool instead.
-
-### Grep
-
-Powerful search tool built on ripgrep. Supports full regex syntax, file filtering by glob or type, multiple output modes.
-
-**Parameters**
-```
-  pattern: string (required) — Regex pattern to search for
-  path: string — File or directory to search in (defaults to cwd)
-  output_mode: enum [content, files_with_matches, count] (default files_with_matches)
-  glob: string — Glob pattern to filter files (e.g. "*.js", "**/*.tsx")
-  type: string — File type filter (e.g. "js", "py", "rust") — more efficient than glob for standard types
-  -i: boolean — Case insensitive search
-  -n: boolean (default true) — Show line numbers (content mode only)
-  -A: number — Lines to show after each match (content mode only)
-  -B: number — Lines to show before each match (content mode only)
-  -C: number — Context lines before and after (content mode only)
-  context: number — Alias for -C
-  head_limit: number (default 250) — Limit output entries; pass 0 for unlimited (use sparingly)
-  offset: number (default 0) — Skip first N entries before applying head_limit
-  multiline: boolean (default false) — Enable multiline mode where . matches newlines and patterns can span lines (rg -U --multiline-dotall)
-```
-
-**Behavioral Instructions**
-- ALWAYS use Grep for search tasks. NEVER invoke `grep` or `rg` as a Bash command. The Grep tool has been optimized for correct permissions and access.
-- Pattern syntax: Uses ripgrep (not grep) — literal braces need escaping (use `interface\{\}` to find `interface{}` in Go code).
-- Use Agent tool for open-ended searches requiring multiple rounds.
-
-### Read
-
-Reads a file from the local filesystem. Can read files, images, PDFs (with pages parameter for large ones), and Jupyter notebooks.
-
-**Parameters**
-```
-  file_path: string (required) — Absolute path to the file to read
-  offset: integer (min 0) — Line number to start reading from
-  limit: integer (min 1) — Number of lines to read (only include with offset to read a specific slice; omit to read whole file)
-  pages: string — Page range for PDFs (e.g. "1-5", "3", "10-20"). Max 20 pages per request. Only for PDF files.
-```
-
-**Behavioral Instructions**
-- Assume this tool can read all files on the machine. If the user provides a path, assume it is valid.
-- By default reads up to 2000 lines from the beginning of the file.
-- When you already know which part of the file you need, only read that part (important for large files).
-- Results returned using cat -n format, with line numbers starting at 1.
-- Can read images (PNG, JPG, etc.) — contents presented visually as Claude Code is a multimodal LLM.
-- Can read PDF files. For large PDFs (more than 10 pages), you MUST provide the `pages` parameter. Reading a large PDF without it will fail.
-- Can read Jupyter notebooks (.ipynb) — returns all cells with their outputs.
-- Can only read files, not directories. Use `ls` via Bash for directories.
-- If you read a file that exists but has empty contents, you will receive a system reminder warning in place of file contents.
-- Do NOT re-read a file you just edited to verify — Edit/Write would have errored if the change failed, and the harness tracks file state.
-
 ### ScheduleWakeup
 
 Schedule when to resume work in /loop dynamic mode — the user invoked /loop without an interval, asking you to self-pace iterations of a specific task.
@@ -186,64 +63,7 @@ The Anthropic prompt cache has a 5-minute TTL. Sleeping past 300 seconds means t
 - For idle ticks with no specific signal to watch, default to **1200s–1800s** (20–30 min).
 - Think about what you're actually waiting for. If you kicked off an 8-minute build, sleeping 60s burns the cache 8 times — sleep ~270s twice instead.
 
-### Skill
-
-Execute a skill within the main conversation. Skills provide specialized capabilities and domain knowledge. When users reference "/<something>" they are referring to a skill.
-
-**Parameters**
-```
-  skill: string (required) — The skill name (e.g. "commit", "review-pr", "pdf")
-  args: string — Optional arguments for the skill
-```
-
-**Behavioral Instructions**
-- When users ask you to perform tasks, check if any available skills match. Use this tool to invoke them.
-- When users reference a "slash command" or "/<something>", they are referring to a skill.
-- Available skills are listed in system-reminder messages in the conversation.
-- When a skill matches the user's request, this is a BLOCKING REQUIREMENT: invoke the Skill tool BEFORE generating any other response.
-- NEVER mention a skill without actually calling this tool.
-- Do not invoke a skill that is already running.
-- Do not use this tool for built-in CLI commands (like /help, /clear, etc.).
-
-### ToolSearch
-
-Fetches full schema definitions for deferred tools so they can be called. Deferred tools appear by name in system-reminder messages but cannot be invoked until their schema is loaded.
-
-**Parameters**
-```
-  query: string (required) — "select:Read,Edit,Grep" for exact match, or keywords for search
-  max_results: number (default 5) — Maximum results to return
-```
-
-**Behavioral Instructions**
-- Query forms:
-  - `"select:Read,Edit,Grep"` — fetch exact tools by name
-  - `"notebook jupyter"` — keyword search, up to max_results best matches
-  - `"+slack send"` — require "slack" in the name, rank by remaining terms
-- Result format: matched tools appear as `<function>` lines inside a `<functions>` block — same encoding as the tool list at the top of the prompt.
-
-### Write
-
-Writes a file to the local filesystem. Overwrites existing files. Requires prior Read for existing files. Prefer Edit for modifications.
-
-**Parameters**
-```
-  file_path: string (required) — Absolute path to the file to write
-  content: string (required) — The content to write
-```
-
-**Behavioral Instructions**
-- This tool will overwrite the existing file if there is one at the provided path.
-- If this is an existing file, you MUST use the Read tool first. This tool will fail if you did not read the file first.
-- Prefer the Edit tool for modifying existing files — it only sends the diff.
-- NEVER create documentation files (*.md) or README files unless explicitly requested by the User.
-- Only use emojis if the user explicitly requests it.
-
----
-
-## Search-Required Tools (Deferred)
-
-These tools exist but schemas are not loaded by default. Use `ToolSearch` with `select:<name>` to load before calling.
+## Main-Agent-Only Search-Required Tools
 
 ### AskUserQuestion
 
@@ -319,24 +139,6 @@ Transitions into plan mode for approval-gated planning. Use proactively when abo
 - If unsure, err on the side of planning — better to get alignment upfront than redo work.
 - In plan mode: thoroughly explore with Glob/Grep/Read, understand existing patterns, design approach, present plan, use AskUserQuestion to clarify, exit with ExitPlanMode.
 
-### EnterWorktree
-
-Creates an isolated git worktree and switches the session into it. Use ONLY when the user explicitly asks to work in a worktree. Creates worktree inside `.claude/worktrees/` with a new branch based on HEAD.
-
-Outside a git repository: delegates to WorktreeCreate/WorktreeRemove hooks for VCS-agnostic isolation.
-
-**Parameters**
-```
-  name: string — Optional worktree name. Each "/"-separated segment: letters, digits, dots, underscores, dashes only; max 64 chars total. Random name generated if omitted.
-```
-
-**Behavioral Instructions**
-- Use ONLY when the user explicitly says "worktree" (e.g., "start a worktree", "work in a worktree").
-- Do NOT use when: user asks to create/switch branches (use git commands), user asks to fix a bug or work on a feature (use normal git workflow unless they specifically mention worktrees).
-- Must be in a git repository OR have WorktreeCreate/WorktreeRemove hooks configured.
-- Must not already be in a worktree.
-- Use ExitWorktree to leave mid-session (keep or remove). On session exit while still in worktree, user is prompted.
-
 ### ExitPlanMode
 
 Signal that plan is complete and ready for user approval. Plan must already be written to the plan file. This tool reads it and presents it to the user. Only use for implementation planning tasks, not research.
@@ -352,24 +154,6 @@ Signal that plan is complete and ready for user approval. Plan must already be w
 - Do NOT use AskUserQuestion to ask "Is this plan okay?" — that's exactly what this tool does.
 - Only use when planning implementation steps that require writing code. Do NOT use for research tasks (searching, reading, understanding codebase).
 - Ensure plan is complete and unambiguous before calling. Use AskUserQuestion first for unresolved questions.
-
-### ExitWorktree
-
-Exit a worktree session created by EnterWorktree. Only operates on worktrees from this session. No-op if called outside an EnterWorktree session — reports no active session and takes no action.
-
-Will NOT touch: worktrees created manually with `git worktree add`, worktrees from a previous session, the directory you're in if EnterWorktree was never called.
-
-**Parameters**
-```
-  action: enum [keep, remove] (required) — keep=leave worktree and branch on disk; remove=delete both
-  discard_changes: boolean — Required true when action is "remove" and worktree has uncommitted files or unmerged commits. Tool will refuse and list changes otherwise.
-```
-
-**Behavioral Instructions**
-- Do NOT call proactively — only when user asks to exit/leave the worktree.
-- `keep`: use if user wants to come back later or there are changes to preserve. If tmux session attached, left running (name returned).
-- `remove`: use for clean exit when work is done or abandoned. If tmux session attached, killed.
-- Restores cwd to pre-EnterWorktree location. Clears CWD-dependent caches (system prompt sections, memory files, plans directory).
 
 ### ListMcpResourcesTool
 
@@ -579,6 +363,264 @@ Remove team and task directories when swarm work is complete. Will fail if team 
 ```(none)
 ```
 
+## Main-Agent-Only Built-in Skills
+
+Invocable via the Skill tool or `/<name>` shorthand. Excludes plugin-provided skills.
+
+### update-config
+
+Configure the Claude Code harness via settings.json. Use for automated behaviors ("from now on when X", "whenever X", "before/after X") which require hooks in settings.json — the harness executes these, not Claude.
+
+### keybindings-help
+
+Customize keyboard shortcuts, rebind keys, add chord bindings, or modify `~/.claude/keybindings.json`. Triggers on: "rebind ctrl+s", "add a chord shortcut", "change the submit key", "customize keybindings".
+
+### simplify
+
+Review changed code for reuse, quality, and efficiency, then fix any issues found.
+
+### loop
+
+Run a prompt or slash command on a recurring interval (e.g. `/loop 5m /foo`). Omit the interval to let the model self-pace dynamically. Triggers when user wants to set up a recurring task, poll for status, or run something repeatedly.
+
+### schedule
+
+Create, update, list, or run scheduled remote agents (triggers) that execute on a cron schedule. Triggers when user wants to schedule a recurring remote agent, set up automated tasks, or manage scheduled agents.
+
+### claude-api
+
+Build, debug, and optimize Claude API / Anthropic SDK apps. Apps built with this skill should include prompt caching. Triggers when: code imports `anthropic`/`@anthropic-ai/sdk`; user asks to use Claude API, Anthropic SDKs, or Managed Agents (`/v1/agents`, `/v1/sessions`); user asks to add, modify, debug, optimize, or improve a Claude feature (prompt caching, cache hit rate, adaptive thinking, compaction, code_execution, batch, files API, citations, memory tool) or a Claude model (Opus/Sonnet/Haiku); or user asks about prompt caching / cache hit rate in any Anthropic SDK project. Does NOT trigger when: file imports non-Anthropic SDK, filename signals another provider, code is provider-neutral, or task is general programming.
+
+### frontend-design
+
+Create distinctive, production-grade frontend interfaces with high design quality. Use when the user asks to build web components, pages, or applications. Generates creative, polished code that avoids generic AI aesthetics.
+
+---
+
+<!-- ============================================================ -->
+<!-- NO MAIN-AGENT-ONLY TOOLS BELOW THIS LINE                     -->
+<!-- Everything below is shared with at least one sub-agent type.  -->
+<!-- See tools_by_agent.md for which sub-agents have which tools.  -->
+<!-- ============================================================ -->
+
+---
+
+## Shared Default Tools
+
+### Bash
+
+Executes a given bash command and returns its output. Working directory persists between commands, but shell state does not. Shell environment initialized from user profile.
+
+**Parameters**
+```
+  command: string (required) — The command to execute
+  description: string — Clear description of what the command does
+  timeout: number — Optional timeout in milliseconds (max 600000, default 120000)
+  run_in_background: boolean — Run command in background
+  rerun: string — Rerun a prior command by alias (e.g. 'b3')
+  dangerouslyDisableSandbox: boolean — Override sandbox mode
+```
+
+**Behavioral Instructions**
+- Do NOT use Bash when a dedicated tool exists:
+  - File search: use Glob (NOT find or ls)
+  - Content search: use Grep (NOT grep or rg)
+  - Read files: use Read (NOT cat/head/tail)
+  - Edit files: use Edit (NOT sed/awk)
+  - Write files: use Write (NOT echo >/cat <<EOF)
+- To rerun a prior command exactly, emit `{rerun:'bN'}` from the result footer instead of retyping.
+- Always quote file paths containing spaces with double quotes.
+- Try to maintain cwd by using absolute paths and avoiding `cd`.
+- `sleep N` as the first command with N >= 2 is blocked.
+- When issuing multiple commands:
+  - Independent commands: make multiple parallel Bash tool calls in a single message.
+  - Sequential dependent: chain with `&&`.
+  - Sequential don't-care-if-fail: use `;`.
+  - Do NOT use newlines to separate commands.
+- For `run_in_background`: do not need `&` at end; notified on completion; do not poll or sleep.
+- Git safety protocol:
+  - NEVER update the git config.
+  - NEVER run destructive git commands unless user explicitly requests.
+  - NEVER skip hooks (--no-verify) or bypass signing unless user explicitly asks.
+  - CRITICAL: Always create NEW commits rather than amending, unless user explicitly requests amend.
+  - Prefer adding specific files by name rather than `git add -A` or `git add .`.
+  - NEVER commit unless user explicitly asks.
+
+### Edit
+
+Performs exact string replacements in files. Requires prior Read of the file. Edit will FAIL if old_string is not unique — provide more context or use replace_all.
+
+**Parameters**
+```
+  file_path: string (required) — Absolute path to the file to modify
+  old_string: string (required) — The text to replace
+  new_string: string (required) — The replacement text (must differ from old_string)
+  replace_all: boolean (default false) — Replace all occurrences
+```
+
+**Behavioral Instructions**
+- You must use Read at least once in the conversation before editing. Tool will error if you attempt an edit without reading.
+- When editing text from Read output, preserve exact indentation (tabs/spaces) as it appears AFTER the line number prefix. The line number prefix format is: line number + tab. Everything after that is actual file content to match. Never include any part of the line number prefix in old_string or new_string.
+- ALWAYS prefer editing existing files. NEVER write new files unless explicitly required.
+- Only use emojis if the user explicitly requests it.
+- Use `replace_all` for replacing and renaming strings across the file (e.g., renaming a variable).
+
+### Glob
+
+Fast file pattern matching tool that works with any codebase size. Supports glob patterns like `**/*.js` or `src/**/*.ts`. Returns matching file paths sorted by modification time.
+
+**Parameters**
+```
+  pattern: string (required) — The glob pattern to match files against
+  path: string — Directory to search in (defaults to cwd; omit for default, do NOT enter "undefined" or "null")
+```
+
+**Behavioral Instructions**
+- Use this when you need to find files by name patterns.
+- When doing an open-ended search that may require multiple rounds of globbing and grepping, use the Agent tool instead.
+
+### Grep
+
+Powerful search tool built on ripgrep. Supports full regex syntax, file filtering by glob or type, multiple output modes.
+
+**Parameters**
+```
+  pattern: string (required) — Regex pattern to search for
+  path: string — File or directory to search in (defaults to cwd)
+  output_mode: enum [content, files_with_matches, count] (default files_with_matches)
+  glob: string — Glob pattern to filter files (e.g. "*.js", "**/*.tsx")
+  type: string — File type filter (e.g. "js", "py", "rust") — more efficient than glob for standard types
+  -i: boolean — Case insensitive search
+  -n: boolean (default true) — Show line numbers (content mode only)
+  -A: number — Lines to show after each match (content mode only)
+  -B: number — Lines to show before each match (content mode only)
+  -C: number — Context lines before and after (content mode only)
+  context: number — Alias for -C
+  head_limit: number (default 250) — Limit output entries; pass 0 for unlimited (use sparingly)
+  offset: number (default 0) — Skip first N entries before applying head_limit
+  multiline: boolean (default false) — Enable multiline mode where . matches newlines and patterns can span lines (rg -U --multiline-dotall)
+```
+
+**Behavioral Instructions**
+- ALWAYS use Grep for search tasks. NEVER invoke `grep` or `rg` as a Bash command. The Grep tool has been optimized for correct permissions and access.
+- Pattern syntax: Uses ripgrep (not grep) — literal braces need escaping (use `interface\{\}` to find `interface{}` in Go code).
+- Use Agent tool for open-ended searches requiring multiple rounds.
+
+### Read
+
+Reads a file from the local filesystem. Can read files, images, PDFs (with pages parameter for large ones), and Jupyter notebooks.
+
+**Parameters**
+```
+  file_path: string (required) — Absolute path to the file to read
+  offset: integer (min 0) — Line number to start reading from
+  limit: integer (min 1) — Number of lines to read (only include with offset to read a specific slice; omit to read whole file)
+  pages: string — Page range for PDFs (e.g. "1-5", "3", "10-20"). Max 20 pages per request. Only for PDF files.
+```
+
+**Behavioral Instructions**
+- Assume this tool can read all files on the machine. If the user provides a path, assume it is valid.
+- By default reads up to 2000 lines from the beginning of the file.
+- When you already know which part of the file you need, only read that part (important for large files).
+- Results returned using cat -n format, with line numbers starting at 1.
+- Can read images (PNG, JPG, etc.) — contents presented visually as Claude Code is a multimodal LLM.
+- Can read PDF files. For large PDFs (more than 10 pages), you MUST provide the `pages` parameter. Reading a large PDF without it will fail.
+- Can read Jupyter notebooks (.ipynb) — returns all cells with their outputs.
+- Can only read files, not directories. Use `ls` via Bash for directories.
+- If you read a file that exists but has empty contents, you will receive a system reminder warning in place of file contents.
+- Do NOT re-read a file you just edited to verify — Edit/Write would have errored if the change failed, and the harness tracks file state.
+
+### Skill
+
+Execute a skill within the main conversation. Skills provide specialized capabilities and domain knowledge. When users reference "/<something>" they are referring to a skill.
+
+**Parameters**
+```
+  skill: string (required) — The skill name (e.g. "commit", "review-pr", "pdf")
+  args: string — Optional arguments for the skill
+```
+
+**Behavioral Instructions**
+- When users ask you to perform tasks, check if any available skills match. Use this tool to invoke them.
+- When users reference a "slash command" or "/<something>", they are referring to a skill.
+- Available skills are listed in system-reminder messages in the conversation.
+- When a skill matches the user's request, this is a BLOCKING REQUIREMENT: invoke the Skill tool BEFORE generating any other response.
+- NEVER mention a skill without actually calling this tool.
+- Do not invoke a skill that is already running.
+- Do not use this tool for built-in CLI commands (like /help, /clear, etc.).
+
+### ToolSearch
+
+Fetches full schema definitions for deferred tools so they can be called. Deferred tools appear by name in system-reminder messages but cannot be invoked until their schema is loaded.
+
+**Parameters**
+```
+  query: string (required) — "select:Read,Edit,Grep" for exact match, or keywords for search
+  max_results: number (default 5) — Maximum results to return
+```
+
+**Behavioral Instructions**
+- Query forms:
+  - `"select:Read,Edit,Grep"` — fetch exact tools by name
+  - `"notebook jupyter"` — keyword search, up to max_results best matches
+  - `"+slack send"` — require "slack" in the name, rank by remaining terms
+- Result format: matched tools appear as `<function>` lines inside a `<functions>` block — same encoding as the tool list at the top of the prompt.
+
+### Write
+
+Writes a file to the local filesystem. Overwrites existing files. Requires prior Read for existing files. Prefer Edit for modifications.
+
+**Parameters**
+```
+  file_path: string (required) — Absolute path to the file to write
+  content: string (required) — The content to write
+```
+
+**Behavioral Instructions**
+- This tool will overwrite the existing file if there is one at the provided path.
+- If this is an existing file, you MUST use the Read tool first. This tool will fail if you did not read the file first.
+- Prefer the Edit tool for modifying existing files — it only sends the diff.
+- NEVER create documentation files (*.md) or README files unless explicitly requested by the User.
+- Only use emojis if the user explicitly requests it.
+
+## Shared Search-Required Tools
+
+### EnterWorktree
+
+Creates an isolated git worktree and switches the session into it. Use ONLY when the user explicitly asks to work in a worktree. Creates worktree inside `.claude/worktrees/` with a new branch based on HEAD.
+
+Outside a git repository: delegates to WorktreeCreate/WorktreeRemove hooks for VCS-agnostic isolation.
+
+**Parameters**
+```
+  name: string — Optional worktree name. Each "/"-separated segment: letters, digits, dots, underscores, dashes only; max 64 chars total. Random name generated if omitted.
+```
+
+**Behavioral Instructions**
+- Use ONLY when the user explicitly says "worktree" (e.g., "start a worktree", "work in a worktree").
+- Do NOT use when: user asks to create/switch branches (use git commands), user asks to fix a bug or work on a feature (use normal git workflow unless they specifically mention worktrees).
+- Must be in a git repository OR have WorktreeCreate/WorktreeRemove hooks configured.
+- Must not already be in a worktree.
+- Use ExitWorktree to leave mid-session (keep or remove). On session exit while still in worktree, user is prompted.
+
+### ExitWorktree
+
+Exit a worktree session created by EnterWorktree. Only operates on worktrees from this session. No-op if called outside an EnterWorktree session — reports no active session and takes no action.
+
+Will NOT touch: worktrees created manually with `git worktree add`, worktrees from a previous session, the directory you're in if EnterWorktree was never called.
+
+**Parameters**
+```
+  action: enum [keep, remove] (required) — keep=leave worktree and branch on disk; remove=delete both
+  discard_changes: boolean — Required true when action is "remove" and worktree has uncommitted files or unmerged commits. Tool will refuse and list changes otherwise.
+```
+
+**Behavioral Instructions**
+- Do NOT call proactively — only when user asks to exit/leave the worktree.
+- `keep`: use if user wants to come back later or there are changes to preserve. If tmux session attached, left running (name returned).
+- `remove`: use for clean exit when work is done or abandoned. If tmux session attached, killed.
+- Restores cwd to pre-EnterWorktree location. Clears CWD-dependent caches (system prompt sections, memory files, plans directory).
+
 ### WebFetch
 
 Fetch content from a URL, convert HTML to markdown, and process with a small fast model. Will FAIL for authenticated/private URLs — check if URL points to an authenticated service (Google Docs, Confluence, Jira, GitHub) and use specialized MCP tools instead.
@@ -611,37 +653,3 @@ Search the web and return results with links. Domain filtering supported. Only a
 **Behavioral Instructions**
 - CRITICAL: After answering the user's question, you MUST include a "Sources:" section listing all relevant URLs as markdown hyperlinks.
 - Use the correct year in search queries — current month is April 2026.
-
----
-
-## Built-in Skills
-
-Invocable via the Skill tool or `/<name>` shorthand. Excludes plugin-provided skills.
-
-### update-config
-
-Configure the Claude Code harness via settings.json. Use for automated behaviors ("from now on when X", "whenever X", "before/after X") which require hooks in settings.json — the harness executes these, not Claude.
-
-### keybindings-help
-
-Customize keyboard shortcuts, rebind keys, add chord bindings, or modify `~/.claude/keybindings.json`. Triggers on: "rebind ctrl+s", "add a chord shortcut", "change the submit key", "customize keybindings".
-
-### simplify
-
-Review changed code for reuse, quality, and efficiency, then fix any issues found.
-
-### loop
-
-Run a prompt or slash command on a recurring interval (e.g. `/loop 5m /foo`). Omit the interval to let the model self-pace dynamically. Triggers when user wants to set up a recurring task, poll for status, or run something repeatedly.
-
-### schedule
-
-Create, update, list, or run scheduled remote agents (triggers) that execute on a cron schedule. Triggers when user wants to schedule a recurring remote agent, set up automated tasks, or manage scheduled agents.
-
-### claude-api
-
-Build, debug, and optimize Claude API / Anthropic SDK apps. Apps built with this skill should include prompt caching. Triggers when: code imports `anthropic`/`@anthropic-ai/sdk`; user asks to use Claude API, Anthropic SDKs, or Managed Agents (`/v1/agents`, `/v1/sessions`); user asks to add, modify, debug, optimize, or improve a Claude feature (prompt caching, cache hit rate, adaptive thinking, compaction, code_execution, batch, files API, citations, memory tool) or a Claude model (Opus/Sonnet/Haiku); or user asks about prompt caching / cache hit rate in any Anthropic SDK project. Does NOT trigger when: file imports non-Anthropic SDK, filename signals another provider, code is provider-neutral, or task is general programming.
-
-### frontend-design
-
-Create distinctive, production-grade frontend interfaces with high design quality. Use when the user asks to build web components, pages, or applications. Generates creative, polished code that avoids generic AI aesthetics.

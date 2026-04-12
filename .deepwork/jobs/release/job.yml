@@ -1,0 +1,275 @@
+name: release
+summary: "Generate detailed Claude Code release changelogs from official sources and extracted strings"
+
+step_arguments:
+  - name: version
+    description: "The Claude Code version to analyze (e.g., '1.0.20'). If empty, the script detects the latest release."
+    type: string
+
+  - name: raw_changelog
+    description: "Raw official changelog text scraped from Anthropic's changelog sites"
+    type: file_path
+    review:
+      strategy: individual
+      instructions: |
+        Verify the file is non-empty. It should contain either:
+        (a) actual release content (version numbers, change descriptions), OR
+        (b) a clear "no entry found" message (valid for versions without an
+            official changelog entry yet).
+        It should NOT be an error page, login wall, or empty/broken placeholder.
+
+  - name: raw_piebald_diff
+    description: "Filtered diff of system-prompts/ changes between this version and the previous version (Piebald repo metadata like CHANGELOG.md and README.md is excluded)"
+    type: file_path
+    review:
+      strategy: individual
+      instructions: |
+        Verify the diff file contains unified diff content (lines starting with
+        +, -, @@) from system-prompts/ files only. Piebald repo metadata
+        (CHANGELOG.md, README.md, .gitignore) should NOT be present --- the
+        script filters these into a separate noise file. The diff should have
+        sufficient context lines for meaningful analysis.
+
+  - name: previous_version
+    description: "The previous version that the diff is compared against"
+    type: string
+
+  - name: resolved_version
+    description: "The actual version number resolved by the script (useful when 'latest' was requested)"
+    type: string
+
+  - name: tool_files_updated
+    description: "Whether tool inventory files were updated for this version (yes/no/skipped — skipped if not running the target version)"
+    type: string
+
+  - name: changelog_file
+    description: "The final detailed changelog file at releases/<version>_changes.md"
+    type: file_path
+    review:
+      strategy: individual
+      instructions: |
+        Evaluate the changelog file against these criteria:
+
+        - **Three sections present**: The file MUST contain all three sections:
+          "Official Changelog Entry", "Details of Official Changes", and "Unannounced Changes".
+
+        - **Official section accuracy**: The "Official Changelog Entry" section should
+          faithfully reproduce the official changelog text without editorializing.
+
+        - **Details section depth**: The "Details of Official Changes" section should
+          reference specific diffs from the Piebald data to add context beyond what
+          the official changelog says. It should not just repeat the official text.
+
+        - **Unannounced section correctness**: The "Unannounced Changes" section should
+          only contain changes that are genuinely NOT mentioned in the official changelog.
+          Cross-check each item against the official section — false positives (listing
+          something as "unannounced" when it was announced) are a serious error.
+
+        - **Evidence-based**: Claims in the Details and Unannounced sections should
+          reference specific file changes or string diffs as evidence.
+
+workflows:
+  make_detailed_changelog:
+    summary: "Scrape official changelog and Piebald diffs, then write a detailed release changelog"
+    common_job_info_provided_to_all_steps_at_runtime: |
+      This workflow produces detailed changelogs for Claude Code releases that go
+      beyond the official announcements. It combines three sources of information:
+
+      1. **Official changelog** from Anthropic's sites:
+         - https://code.claude.com/docs/en/changelog
+         - https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
+         - https://github.com/anthropics/claude-code/releases
+
+      2. **Extracted strings diffs** from Piebald-AI/claude-code-system-prompts,
+         which contains all strings extracted from each Claude Code version,
+         tagged by version number.
+
+      3. **Analysis** comparing the two to identify unannounced changes.
+
+      Output files go in the `releases/` directory at the project root.
+      Supporting raw data goes in `releases/<version>_changes_dataroom/`.
+
+      The Python script for gathering data lives at `scripts/gather_release_data.py`.
+      Dependencies are managed via nix flakes.
+
+    steps:
+      - name: update_tool_inventory
+        instructions: |
+          Check if the current Claude Code instance is running the version being
+          analyzed. If not, skip this step with tool_files_updated="skipped".
+
+          ```bash
+          claude --version
+          ```
+
+          Compare the output to the resolved_version (or the version input if
+          provided). If they don't match, output "skipped" and move on.
+
+          If they DO match, update the tool inventory files in `tools/`:
+
+          **Phase 1 — Sub-agent tool access check (parallel, haiku)**
+
+          Spawn 4 agents in parallel, each using `model: haiku`:
+          - One Explore agent
+          - One Plan agent
+          - One claude-code-guide agent
+          - One statusline-setup agent
+
+          Each agent should read `@tools/tools_by_agent.md` and report whether
+          their tool access has changed from what that file documents. Ask them
+          to list any new tools they have, any tools they lost, and confirm the
+          matrix is still accurate for their row.
+
+          Once all 4 return, update `tools/tools_by_agent.md` with any changes
+          and update the version number on line 1.
+
+          **Phase 2 — Shared tool details (parallel with Phase 3)**
+
+          Spawn a general-purpose agent with `model: sonnet` and ask it to:
+          - Read `@tools/tool_details.md`
+          - Review every entry in the "Shared Default Tools" and
+            "Shared Search-Required Tools" sections (everything BELOW the
+            "NO MAIN-AGENT-ONLY TOOLS BELOW THIS LINE" divider)
+          - For each tool it has access to, check if the description,
+            parameters, or behavioral instructions have changed
+          - Edit the file directly with any updates
+          - Update the version number on line 1
+
+          **Phase 3 — Main-agent-only tool details (run while Phase 2 is in progress)**
+
+          While the general-purpose agent works on shared tools, the main agent
+          should review everything ABOVE the "NO MAIN-AGENT-ONLY TOOLS BELOW
+          THIS LINE" divider in `tools/tool_details.md`:
+          - Check each main-agent-only tool (Agent, ScheduleWakeup, and all
+            the search-required and skills sections) against your current
+            tool definitions
+          - Update any entries where the description, parameters, or
+            behavioral instructions have changed
+          - Update the version number on line 1
+
+          After both Phase 2 and Phase 3 complete, output "yes" if any file
+          was changed, "no" if everything was already current.
+        inputs:
+          version:
+            required: false
+        outputs:
+          tool_files_updated:
+            required: true
+
+      - name: gather_sources
+        instructions: |
+          Run the Python script to gather raw release data for the specified version.
+
+          ```bash
+          python scripts/gather_release_data.py <version>
+          ```
+
+          If no version was provided as input, run without arguments to auto-detect
+          the latest release:
+
+          ```bash
+          python scripts/gather_release_data.py
+          ```
+
+          The script will:
+          1. Resolve the version (latest or specified)
+          2. Scrape the official changelog entry from Anthropic's sites
+          3. Fetch the diff between this version's tag and the previous version's tag
+             from the Piebald-AI/claude-code-system-prompts repo, using generous
+             context (at least 20 lines) so downstream analysis has full visibility
+          4. Filter out Piebald repo metadata noise (CHANGELOG.md, README.md, etc.)
+             and save only system-prompts/ changes
+          5. Save raw data to `releases/<version>_changes_dataroom/`:
+             - `official_changelog.md` — the scraped official changelog text
+             - `piebald_diff.patch` — filtered diff (prompt changes only)
+             - `piebald_metadata_noise.patch` — filtered-out repo metadata (for reference)
+
+          If the script fails, check that nix dependencies are available and that
+          the Piebald repo tags exist for this version.
+        inputs:
+          version:
+            required: false
+        outputs:
+          raw_changelog:
+            required: true
+          raw_piebald_diff:
+            required: true
+          previous_version:
+            required: true
+          resolved_version:
+            required: true
+
+      - name: write_changelog
+        instructions: |
+          Read the raw data gathered in the previous step and create the final
+          detailed changelog file.
+
+          **Output file**: `releases/<version>_changes.md`
+          (Use the resolved_version from the previous step for the filename.)
+
+          ## File Structure
+
+          Create the file with the following sections:
+
+          ### 1. Header
+          ```markdown
+          # Claude Code <version> — Detailed Changelog
+          **Release date**: <date if available from official changelog>
+          **Previous version**: <previous_version>
+          ```
+
+          ### 2. Official Changelog Entry
+          Reproduce the official changelog text faithfully. This is what Anthropic
+          published. Do not editorialize — present it as-is, formatted cleanly.
+
+          ### 3. Details of Official Changes
+          For each change mentioned in the official changelog, dig into the Piebald
+          diff to find the specific string/prompt changes that implement it. Add
+          context about what actually changed at the implementation level. Reference
+          specific files and diff hunks as evidence.
+
+          Structure this as subsections, one per official change, with the diff
+          evidence and analysis beneath each.
+
+          ### 4. Unannounced Changes
+          Scan the entire Piebald diff for changes that are NOT covered by any
+          item in the official changelog. These are the changes Anthropic shipped
+          but didn't announce.
+
+          For each unannounced change:
+          - Describe what changed
+          - Quote the relevant diff context
+          - Categorize it (e.g., prompt tuning, new capability, removed feature,
+            behavioral change, bug fix, etc.)
+
+          **Important**: Be rigorous about classification. A change is only
+          "unannounced" if it genuinely has no corresponding mention in the
+          official changelog. When in doubt, put it under "Details of Official
+          Changes" instead.
+
+          **Noise to ignore in the diff:**
+          - `ccVersion:` bumps in file frontmatter (every changed file has these)
+          - These are metadata indicating which CC version the file was last updated
+            in --- they are not substantive changes
+
+          **When no official entry exists:** Some versions have no official
+          changelog entry (common for minor/patch releases). In this case, note
+          the absence in the Official section, write "No official changes to
+          detail" in the Details section, and put all substantive diff changes
+          in the Unannounced section.
+        inputs:
+          raw_changelog:
+            required: true
+          raw_piebald_diff:
+            required: true
+          previous_version:
+            required: true
+          resolved_version:
+            required: true
+        outputs:
+          changelog_file:
+            required: true
+
+    post_workflow_instructions: |
+      The detailed changelog has been created. Review the file in `releases/`
+      and consider committing it to the repository.
