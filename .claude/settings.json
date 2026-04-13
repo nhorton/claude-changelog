@@ -14,6 +14,7 @@
       "Bash(curl:*)",
       "Bash(git ls-remote:*)",
       "Bash(*/watch_for_new_version:*)",
+      "Monitor(*/watch_for_new_version:*)",
       "Bash(*/make_new_job.sh:*)",
       "mcp__plugin_deepwork_deepwork__get_workflows",
       "mcp__plugin_deepwork_deepwork__start_workflow",

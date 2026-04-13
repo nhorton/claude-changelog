@@ -7,15 +7,17 @@ description: Watch for the next Claude Code release and alert when it ships
 
 Monitor for the next Claude Code version and alert the user when it's available.
 
+## Context
+
+Latest version with content:
+!bash grep -h 'version_number' releases/*_blog.md | sed 's/.*"\(.*\)"/\1/' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
+
 ## Steps
 
-1. **Find the latest version we have content for.**
-   List `releases/*_blog.md` files and extract the highest `version_number`
-   from their YAML frontmatter. Report it to the user.
-
-2. **Start the watcher with Monitor.**
+1. **Start the watcher with Monitor.**
    Run `scripts/watch_for_new_version <latest_version>` using the Monitor tool
-   so you receive stdout events. Tell the user:
+   (use the version from the Context section above) so you receive stdout
+   events. Tell the user:
    - What version you're watching after
    - That the script checks every 5 minutes
    - That it will play a sound alert when a new version is found
