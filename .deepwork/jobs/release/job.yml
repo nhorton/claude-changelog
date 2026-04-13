@@ -54,19 +54,21 @@ step_arguments:
       instructions: |
         Evaluate the blog post against these criteria:
 
-        - **Four sections present**: Overview, Details, Secret Changes, Public Changelog.
+        - **Four sections present**: Overview, Secret Changes, Details on Public
+          Changes, Public Changelog.
 
         - **Overview quality**: Should lead with the biggest change(s) and be
           compelling enough to hook a developer reader. Should not just list
           everything.
 
-        - **Details section**: Each entry should be interesting and substantive,
-          not just a restatement of the changelog. Should explain *why* a
-          developer would care.
-
         - **Secret Changes accuracy**: Every item must be genuinely undocumented
           (not in the official changelog). Cross-check against the Official
-          Changelog Entry in the changelog_file.
+          Changelog Entry in the changelog_file. This section comes before
+          the public details because it's the unique value of the blog.
+
+        - **Details on Public Changes**: Each entry should be interesting and
+          substantive, not just a restatement of the changelog. Should explain
+          *why* a developer would care.
 
         - **Public Changelog categorization**: Every official changelog item
           should appear under one of the 12 standard categories. No items
@@ -350,21 +352,7 @@ workflows:
           their feed — the first sentence should tell them whether to keep
           reading.
 
-          ### 2. Details
-
-          Pick the most interesting changes (both official and unannounced) and
-          write them up in a way that's engaging to developers. Each entry should:
-          - Have a descriptive heading
-          - Explain what changed and *why a developer would care*
-          - Include usage examples where applicable (especially for new prompts
-            or skills that introduce usable functionality)
-          - Reference specific diff evidence where it adds value
-
-          Don't cover everything — be selective. 3-8 entries depending on the
-          size of the release. Skip trivial fixes and minor prompt tuning unless
-          they have interesting implications.
-
-          ### 3. Secret Changes
+          ### 2. Secret Changes
 
           Document the unannounced changes with solid detail. Use the
           "Unannounced Changes" section from the changelog file as your source.
@@ -377,15 +365,32 @@ workflows:
           This is the unique value of the blog — things developers can't find
           in the official changelog.
 
+          ### 3. Details on Public Changes
+
+          Pick the most interesting officially-announced changes and write them
+          up in a way that's engaging to developers. Each entry should:
+          - Have a descriptive heading
+          - Explain what changed and *why a developer would care*
+          - Include usage examples where applicable (especially for new prompts
+            or skills that introduce usable functionality)
+          - Reference specific diff evidence where it adds value
+
+          Don't cover everything — be selective. 3-8 entries depending on the
+          size of the release. Skip trivial fixes and minor prompt tuning unless
+          they have interesting implications.
+
           ### 4. Public Changelog
 
           Reproduce every item from the official changelog, but organize them
           under the 12 standard categories from the common job info. Each
           category gets a heading. Categories with no items are omitted.
-          Within each category, reproduce the official text as bullet points.
+          Within each category, reproduce the official text as bullet points
+          sorted by how interesting they are likely to be to engineers — most
+          interesting first. New features and capabilities before improvements,
+          improvements before bug fixes, impactful fixes before minor ones.
 
-          This gives readers a categorized view that's easier to scan than
-          the flat list Anthropic publishes.
+          This gives readers a categorized, priority-sorted view that's easier
+          to scan than the flat list Anthropic publishes.
         inputs:
           changelog_file:
             required: true

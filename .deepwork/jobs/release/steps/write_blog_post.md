@@ -20,22 +20,22 @@ Read the changelog file from the previous step and write a blog post at `release
    - Is it a feature-heavy release, a bug-fix release, or a mix?
    - Write for a developer scanning their feed — first sentence determines whether they keep reading
 
-3. **Select and write up the details**
-   - Pick 3-8 of the most interesting changes
-   - Mix official and unannounced — the best entries are often unannounced
-   - For each, explain why a developer would care, not just what changed
-   - Include usage examples for new functionality
-
-4. **Write the secret changes section**
+3. **Write the secret changes section**
    - Pull from the "Unannounced Changes" section of the changelog
    - Every item here must genuinely NOT appear in the official changelog
    - Give solid detail: what changed, practical impact, diff evidence
+   - This goes before the public details because it's the unique value of the blog
+
+4. **Select and write up details on public changes**
+   - Pick 3-8 of the most interesting officially-announced changes
+   - For each, explain why a developer would care, not just what changed
+   - Include usage examples for new functionality
 
 5. **Categorize the public changelog**
    - Take every item from the official changelog
    - Place each under one of the 12 standard categories
    - Omit empty categories
-   - Reproduce the official text as bullet points within each category
+   - Reproduce the official text as bullet points within each category, sorted by how interesting they are to engineers — most interesting first (new features before improvements, improvements before fixes, impactful fixes before minor ones)
 
 ## Output Format
 
@@ -51,19 +51,6 @@ Read the changelog file from the previous step and write a blog post at `release
 nature of the release — don't oversell a bug-fix release as revolutionary.
 Write to hook a developer in the first sentence.]
 
-## Details
-
-### [Interesting change 1]
-
-[Why a developer would care. Usage examples if applicable.
-Diff evidence where it adds value.]
-
-### [Interesting change 2]
-
-...
-
-[3-8 entries, selectively chosen]
-
 ## Secret Changes
 
 These changes shipped in v<version> but were not mentioned in the
@@ -76,6 +63,17 @@ official changelog.
 [What changed, practical impact, diff evidence.]
 
 ### [Secret change 2]
+
+...
+
+## Details on Public Changes
+
+### [Interesting public change 1]
+
+[Why a developer would care. Usage examples if applicable.
+Diff evidence where it adds value.]
+
+### [Interesting public change 2]
 
 ...
 
@@ -97,10 +95,10 @@ The official changelog, reorganized by category.
 
 ## Quality Criteria
 
-- All four sections present: Overview, Details, Secret Changes, Public Changelog
+- All four sections present: Overview, Secret Changes, Details on Public Changes, Public Changelog
 - Overview leads with what matters most and is compelling to developers
-- Details entries explain *why* a developer would care, not just what changed
 - Secret Changes items are genuinely undocumented — cross-check against official changelog
+- Details on Public Changes entries explain *why* a developer would care, not just what changed
 - Public Changelog includes every official item, correctly categorized under the 12 standard categories
 - No items missing or miscategorized in the Public Changelog
 - Usage examples included where new functionality is introduced
