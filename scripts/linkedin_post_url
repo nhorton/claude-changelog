@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+#
+# Generate a LinkedIn share URL from a blog post's frontmatter.
+# Opens the LinkedIn share dialog and copies the social_summary to clipboard.
+#
+# Usage: ./scripts/linkedin_post_url <blog_file.md> [--open]
+#
+# Options:
+#   --open    Also open the URL in the default browser
+#
+# LinkedIn's shareArticle URL only respects the `url` parameter — text and
+# images must be pasted manually. This script extracts the social_summary
+# from the blog's YAML frontmatter and copies it to your clipboard.
+
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+    echo "Usage: $0 <blog_file.md> [--open]" >&2
+    exit 1
+fi
+
+blog_file="$1"
+open_browser=false
+if [[ "${2:-}" == "--open" ]]; then
+    open_browser=true
+fi
+
+if [[ ! -f "$blog_file" ]]; then
+    echo "Error: File not found: $blog_file" >&2
+    exit 1
+fi
+
+# Extract frontmatter values (between --- delimiters)
+frontmatter=$(sed -n '/^---$/,/^---$/p' "$blog_file")
+
+extract_field() {
+    local field="$1"
+    echo "$frontmatter" | grep "^${field}:" | sed "s/^${field}: *\"\\(.*\\)\"/\\1/" | sed "s/^${field}: *'\\(.*\\)'/\\1/" | sed "s/^${field}: *//"
+}
+
+title=$(extract_field "title")
+version=$(extract_field "version_number")
+social_summary=$(extract_field "social_summary")
+
+if [[ -z "$title" || -z "$version" || -z "$social_summary" ]]; then
+    echo "Error: Blog file missing required frontmatter (title, version_number, social_summary)" >&2
+    echo "  title: ${title:-MISSING}" >&2
+    echo "  version_number: ${version:-MISSING}" >&2
+    echo "  social_summary: ${social_summary:-MISSING}" >&2
+    exit 1
+fi
+
+# GitHub repo URL for the blog post (assumed convention)
+repo_url="https://github.com/noahtren/claude-changelog"
+blog_basename=$(basename "$blog_file")
+article_url="${repo_url}/blob/main/releases/${blog_basename}"
+
+# Encode URL for query parameter
+encoded_url=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$article_url', safe=''))")
+
+linkedin_url="https://www.linkedin.com/shareArticle?mini=true&url=${encoded_url}"
+
+echo "=== LinkedIn Post ==="
+echo ""
+echo "Title: Claude Code ${version}: ${title}"
+echo "Summary: ${social_summary}"
+echo ""
+echo "Share URL: ${linkedin_url}"
+echo ""
+
+# Copy social summary to clipboard
+if command -v pbcopy &>/dev/null; then
+    echo "$social_summary" | pbcopy
+    echo "(Social summary copied to clipboard — paste it into the LinkedIn post)"
+elif command -v xclip &>/dev/null; then
+    echo "$social_summary" | xclip -selection clipboard
+    echo "(Social summary copied to clipboard — paste it into the LinkedIn post)"
+else
+    echo "(Install pbcopy or xclip to auto-copy the summary to clipboard)"
+fi
+
+echo ""
+echo "Note: LinkedIn doesn't support pre-filling post text or images via URL."
+echo "Paste the summary from your clipboard, then manually attach real_claude_code_changelog.png."
+
+if [[ "$open_browser" == true ]]; then
+    if command -v open &>/dev/null; then
+        open "$linkedin_url"
+    elif command -v xdg-open &>/dev/null; then
+        xdg-open "$linkedin_url"
+    else
+        echo "Could not detect browser opener. Visit the URL above manually."
+    fi
+fi

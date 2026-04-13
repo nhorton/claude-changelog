@@ -341,6 +341,25 @@ workflows:
           **Output file**: `releases/<version>_blog.md`
           (Use the resolved_version for the filename.)
 
+          ## Frontmatter
+
+          The blog post must start with YAML frontmatter before the markdown content:
+
+          ```yaml
+          ---
+          title: "<short catchy title, ~60 chars max>"
+          version_number: "<version>"
+          social_summary: "<1-2 sentence summary for social media posts like X and LinkedIn, under 280 chars>"
+          ---
+          ```
+
+          - `title`: A punchy, descriptive title (not just "Claude Code <version>").
+            Should hook a developer — e.g., "Self-Pacing Loops and 50 Bug Fixes"
+          - `version_number`: The exact version string, e.g., "2.1.101"
+          - `social_summary`: Written for X/LinkedIn. Should highlight the most
+            interesting change(s) and make someone want to click through. Must be
+            under 280 characters to fit in a tweet.
+
           ## File Structure
 
           ### 1. Overview

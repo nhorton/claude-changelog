@@ -15,23 +15,28 @@ Read the changelog file from the previous step and write a blog post at `release
    - Identify the biggest changes (both official and unannounced)
    - Decide what to lead with in the overview
 
-2. **Draft the overview**
+2. **Write the frontmatter**
+   - `title`: A short, catchy title (~60 chars max). Not just "Claude Code \<version\>" — something that hooks a developer.
+   - `version_number`: The exact version string
+   - `social_summary`: 1-2 sentences for X/LinkedIn, under 280 characters. Highlight the most interesting change(s) to make someone want to click through.
+
+3. **Draft the overview**
    - What is the single most important thing in this release?
    - Is it a feature-heavy release, a bug-fix release, or a mix?
    - Write for a developer scanning their feed — first sentence determines whether they keep reading
 
-3. **Write the secret changes section**
+4. **Write the secret changes section**
    - Pull from the "Unannounced Changes" section of the changelog
    - Every item here must genuinely NOT appear in the official changelog
    - Give solid detail: what changed, practical impact, diff evidence
    - This goes before the public details because it's the unique value of the blog
 
-4. **Select and write up details on public changes**
+5. **Select and write up details on public changes**
    - Pick 3-8 of the most interesting officially-announced changes
    - For each, explain why a developer would care, not just what changed
    - Include usage examples for new functionality
 
-5. **Categorize the public changelog**
+6. **Categorize the public changelog**
    - Take every item from the official changelog
    - Place each under one of the 12 standard categories
    - Omit empty categories
@@ -43,6 +48,12 @@ Read the changelog file from the previous step and write a blog post at `release
 
 **Structure**:
 ```markdown
+---
+title: "<short catchy title, ~60 chars>"
+version_number: "<version>"
+social_summary: "<1-2 sentences for social media, under 280 chars>"
+---
+
 # Claude Code <version>: [Punchy subtitle summarizing the release]
 
 ## Overview
