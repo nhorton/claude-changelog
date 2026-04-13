@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+#
+# Poll for a new Claude Code version on the official changelog and Piebald repo.
+#
+# Usage: ./scripts/watch_for_new_version <current_version>
+#
+# Checks every 5 minutes. When a new version is detected, emits a line to stdout
+# (flushed immediately for Monitor compatibility) and then plays an alert sound
+# every 60 seconds until killed.
+
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+    echo "Usage: $0 <current_version>" >&2
+    echo "Example: $0 2.1.104" >&2
+    exit 1
+fi
+
+CURRENT_VERSION="$1"
+PIEBALD_REPO="https://github.com/Piebald-AI/claude-code-system-prompts.git"
+CHANGELOG_RAW_URL="https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md"
+POLL_INTERVAL=300  # 5 minutes
+ALERT_INTERVAL=60  # 1 minute
+
+# Normalize: strip leading v
+CURRENT_VERSION="${CURRENT_VERSION#v}"
+
+version_key() {
+    echo "$1" | tr '.' '\n'
+}
+
+is_newer() {
+    local candidate="${1#v}"
+    # Compare version tuples
+    python3 -c "
+import sys
+a = tuple(int(x) for x in '${candidate}'.split('.'))
+b = tuple(int(x) for x in '${CURRENT_VERSION}'.split('.'))
+sys.exit(0 if a > b else 1)
+"
+}
+
+check_piebald() {
+    # Get latest tag from Piebald repo
+    local latest
+    latest=$(git ls-remote --tags "$PIEBALD_REPO" 2>/dev/null \
+        | grep -oP 'refs/tags/v\K[0-9]+\.[0-9]+\.[0-9]+(?!\^)' \
+        | sort -t. -k1,1n -k2,2n -k3,3n \
+        | tail -1)
+    echo "$latest"
+}
+
+check_changelog() {
+    # Get latest version mentioned in the official changelog
+    local latest
+    latest=$(curl -sL "$CHANGELOG_RAW_URL" 2>/dev/null \
+        | grep -oP '## \K[0-9]+\.[0-9]+\.[0-9]+' \
+        | head -1)
+    echo "$latest"
+}
+
+echo "Watching for versions newer than ${CURRENT_VERSION}..." >&2
+echo "Checking Piebald repo and official changelog every $((POLL_INTERVAL / 60)) minutes." >&2
+echo "---" >&2
+
+while true; do
+    piebald_latest=$(check_piebald 2>/dev/null || echo "")
+    changelog_latest=$(check_changelog 2>/dev/null || echo "")
+
+    new_version=""
+
+    if [[ -n "$piebald_latest" ]] && is_newer "$piebald_latest" 2>/dev/null; then
+        new_version="$piebald_latest"
+        source="Piebald"
+    fi
+
+    if [[ -n "$changelog_latest" ]] && is_newer "$changelog_latest" 2>/dev/null; then
+        # Prefer the higher version if both report new
+        if [[ -z "$new_version" ]] || is_newer "$changelog_latest" 2>/dev/null; then
+            new_version="$changelog_latest"
+            source="official changelog"
+        fi
+    fi
+
+    if [[ -n "$new_version" ]]; then
+        # Emit and flush for Monitor
+        printf "NEW_VERSION_DETECTED: v%s (found via %s, current: v%s)\n" \
+            "$new_version" "$source" "$CURRENT_VERSION"
+
+        # Alert loop — play sound every minute until killed
+        while true; do
+            afplay /System/Library/Sounds/Glass.aiff 2>/dev/null || true
+            sleep "$ALERT_INTERVAL"
+        done
+    fi
+
+    now=$(date +"%H:%M:%S")
+    echo "[$now] No new version. Piebald: ${piebald_latest:-error}, Changelog: ${changelog_latest:-error}" >&2
+    sleep "$POLL_INTERVAL"
+done
