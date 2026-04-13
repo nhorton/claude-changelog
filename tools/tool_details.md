@@ -1,4 +1,4 @@
-v2.1.104
+v2.1.105
 
 # Built-in Tool Details
 
@@ -32,6 +32,7 @@ Available agent types and the tools they have access to:
 - Always include a short description summarizing what the agent will do.
 - Launch multiple agents concurrently whenever possible; use a single message with multiple tool uses.
 - When the agent is done, it returns a single message. The result is not visible to the user — relay findings in your own text.
+- Trust but verify: an agent's summary describes what it intended to do, not necessarily what it did. When an agent writes or edits code, check the actual changes before reporting the work as done.
 - Foreground (default): use when you need results before proceeding. Background (`run_in_background`): use when you have genuinely independent work in parallel.
 - To continue a previously spawned agent, use SendMessage with the agent's ID or name — a new Agent call starts a fresh agent with no memory of prior runs.
 - Clearly tell the agent whether to write code or just research.
@@ -184,7 +185,8 @@ For the **streaming** case: "tell me every time X happens." For one-shot "wait u
   - In poll loops, handle transient failures (`curl ... || true`) — one failed request shouldn't kill the monitor.
   - Poll intervals: 30s+ for remote APIs (rate limits), 0.5-1s for local checks.
   - Only stdout is the event stream. Stderr goes to the output file (readable via Read) but does not trigger notifications.
-- Output volume: every stdout line becomes a message in the conversation, so write selective filters. Never pipe raw logs. Monitors producing too many events are automatically stopped; restart with a tighter filter.
+- Coverage — silence is not success: when watching a job or process for an outcome, your filter must match every terminal state, not just the happy path. A monitor that greps only for the success marker stays silent through a crashloop, a hung process, or an unexpected exit. Before arming, ask: if this process crashed right now, would my filter emit anything? If not, widen it. For poll loops checking job state, emit on every terminal status (`succeeded|failed|cancelled|timeout`), not just success. If you cannot confidently enumerate the failure signatures, broaden the grep alternation rather than narrow it.
+- Output volume: every stdout line becomes a message in the conversation, so write selective filters. Never pipe raw logs — but selective means "the lines you'd act on," not "only good news." Monitors producing too many events are automatically stopped; restart with a tighter filter.
 - Stdout lines within 200ms are batched into a single notification.
 - Script runs in same shell environment as Bash. Exit ends the watch (exit code reported). Timeout → killed.
 - Set `persistent: true` for session-length watches (PR monitoring, log tails). Use TaskStop to cancel early.
@@ -593,14 +595,16 @@ Outside a git repository: delegates to WorktreeCreate/WorktreeRemove hooks for V
 
 **Parameters**
 ```
-  name: string — Optional worktree name. Each "/"-separated segment: letters, digits, dots, underscores, dashes only; max 64 chars total. Random name generated if omitted.
+  name: string — Optional name for a new worktree. Each "/"-separated segment: letters, digits, dots, underscores, dashes only; max 64 chars total. Random name generated if omitted. Mutually exclusive with path.
+  path: string — Path to an existing worktree of the current repository to switch into instead of creating a new one. Must appear in `git worktree list` for the current repo. Mutually exclusive with name.
 ```
 
 **Behavioral Instructions**
 - Use ONLY when the user explicitly says "worktree" (e.g., "start a worktree", "work in a worktree").
 - Do NOT use when: user asks to create/switch branches (use git commands), user asks to fix a bug or work on a feature (use normal git workflow unless they specifically mention worktrees).
 - Must be in a git repository OR have WorktreeCreate/WorktreeRemove hooks configured.
-- Must not already be in a worktree.
+- Must not already be in a worktree (unless entering an existing one via `path`).
+- To enter an existing worktree: pass `path` instead of `name`. The path must appear in `git worktree list`. ExitWorktree will not remove a worktree entered this way — use `action: "keep"` to return to the original directory.
 - Use ExitWorktree to leave mid-session (keep or remove). On session exit while still in worktree, user is prompted.
 
 ### ExitWorktree

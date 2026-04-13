@@ -1,4 +1,4 @@
-v2.1.104
+v2.1.105
 
 # Tool Access by Agent
 
@@ -45,7 +45,7 @@ Sub-agents have the Skill tool itself but no skills are advertised in their syst
 | Grep | Y | Y | Y | Y | - |
 | Read | Y | Y | Y | Y | Y |
 | Skill | Y | Y | Y | - | - |
-| ToolSearch | Y | Y | Y | Y | - |
+| ToolSearch | Y | Y | Y | - | - |
 | Write | Y | - | - | - | - |
 | EnterWorktree | - | Y | Y | - | - |
 | ExitWorktree | - | Y | Y | - | - |
@@ -56,7 +56,7 @@ Sub-agents have the Skill tool itself but no skills are advertised in their syst
 
 - **general-purpose** — broadest sub-agent toolset: file read/write/edit, search, shell execution. No orchestration, scheduling, or web tools.
 - **Explore** and **Plan** — identical access. Read-only file tools + Bash + search + web + worktrees. No Edit, Write, or NotebookEdit.
-- **claude-code-guide** — read-only + web: Glob, Grep, Read, WebFetch, WebSearch, ToolSearch. No shell, no file mutation.
+- **claude-code-guide** — read-only + web: Glob, Grep, Read, WebFetch, WebSearch. No shell, no file mutation, no ToolSearch.
 - **statusline-setup** — most restricted: Read and Edit only.
 
 ## Notes
