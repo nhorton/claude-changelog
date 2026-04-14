@@ -1,0 +1,202 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 17430f2..b13ca18 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,36 +1,68 @@
+ <!--
+ Note: Only use **NEW:** for entirely new prompt files, NOT for new additions/sections within existing prompts.
+ -->
+ 
+ ### Claude Code System Prompts Changelog
+ 
++# [2.1.105](https://github.com/Piebald-AI/claude-code-system-prompts/commit/0b584ef)
++
++_+4,895 tokens_
++
++- **NEW:** Skill: Verify skill (runtime-verification) — Added alias of the Verify skill registered under the `/runtime-verification` slash command name with identical content but different frontmatter invoke name.
++- **REMOVED:** System Prompt: MCP Tool Result Truncation — Removed guidelines for handling long outputs from MCP tools, including when to use direct file queries vs subagents for analysis.
++- **REMOVED:** System Reminder: Loop wakeup not scheduled — Removed instructions for handling a /loop dynamic mode wakeup that was not scheduled.
++- **REMOVED:** Tool Description: ScheduleWakeup (/loop dynamic mode) — Removed standalone tool description for scheduling the next iteration in /loop dynamic mode; content merged into the Snooze tool description.
++- Agent Prompt: Explore — Removed inline `whenToUse` description and `whenToUseDynamic` flag from agent metadata; renamed disallowed tool entry from `Agent` to `R4`.
++- Agent Prompt: Plan mode (enhanced) — Renamed disallowed tool entry from `Agent` to `R4`.
++- Agent Prompt: Managed Agents onboarding flow — Updated file download example to use `scope_id` parameter with explicit beta header instead of the previous `scope` parameter.
++- Agent Prompt: Memory synthesis — Restructured from paragraph-based synthesis to a fact-extraction format returning up to 7 standalone relevant facts; added detailed usefulness criteria (avoid re-asking, apply preferences, maintain continuity, avoid pitfalls) and tighter style guidance.
++- Data: Managed Agents client patterns — Rewrote Pattern 9 to clarify that vaults are MCP-only and there is no way to set container environment variables; added security note that custom tools don't expose a public endpoint; added warning against embedding API keys in system prompts or user messages.
++- Data: Managed Agents core concepts — Added warning that agent archive is permanent with no unarchive, and that archived agents cannot be referenced by new sessions.
++- Data: Managed Agents endpoint reference — Expanded archive descriptions for agents and environments to clarify permanence, read-only state, and lack of unarchive; clarified which resources support delete vs archive vs both.
++- Data: Managed Agents environments and resources — Updated file listing examples to use `scope_id` with explicit `betas` header across all SDK examples; added SDK version requirements and fallback guidance for older SDKs; documented that GitHub repositories are cached for faster session startup; added guidance on rotating repository authorization tokens on running sessions; explained that `authorization_token` is never placed inside the container and is injected by an Anthropic-side git proxy.
++- Data: Managed Agents events and steering — Added note distinguishing routine session archival from permanent agent/environment archival.
++- Data: Managed Agents overview — Rewrote beta header guidance to explain which headers the SDK sets automatically and when to pass both headers explicitly for session-scoped file listing; added reading-guide entry for non-MCP secrets via custom tools; added common pitfall warning that archive is permanent on every resource.
++- Data: Managed Agents reference — Python — Updated file listing to use `scope_id` with explicit beta header; updated example session IDs from `sess_abc123` to realistic `sesn_011CZx...` format.
++- Data: Managed Agents reference — TypeScript — Updated file listing to use `scope_id` with explicit beta header; updated example session IDs to realistic `sesn_011CZx...` format.
++- Data: Managed Agents reference — cURL — Updated file listing endpoint from `scope` to `scope_id` query parameter; added both `files-api` and `managed-agents` beta headers explicitly on file listing and download examples.
++- Data: Managed Agents tools and skills — Added new "Credentials and the sandbox" section explaining that vaulted credentials never enter the sandbox, how MCP and git proxy injection works, current limitations for non-MCP CLIs, and workarounds via custom tools; added warning against embedding API keys in prompts.
++- System Prompt: Fork usage guidelines — Simplified forking guidance by removing separate research/implementation bullet points and merging into a single paragraph; removed advice about setting `model` and `name` on forks.
++- System Reminder: Exited plan mode — Simplified the conditional plan file reference to a generic conditional note.
++- Tool Description: Agent (usage notes) — Added "trust but verify" guidance instructing Claude to check actual code changes from agents before reporting work as done, rather than relying solely on agent summaries.
++- Tool Description: Background monitor (streaming events) — Added "silence is not success" guidance requiring monitors to match all terminal states (failures, crashes, OOM) not just the happy path; added examples of wrong vs right grep patterns for comprehensive coverage; updated output volume guidance to emphasize capturing both success and failure signals; added note about merging stderr with `2>&1` for directly-run commands.
++- Tool Description: EnterWorktree — Expanded trigger conditions to include CLAUDE.md and memory instructions directing worktree usage, not just explicit user requests; added support for entering an existing worktree via a new `path` parameter that accepts paths from `git worktree list`.
++- Tool Description: ReadFile — Added extension point for additional usage notes.
++- Tool Description: Snooze (delay and reason guidance) — Absorbed the former ScheduleWakeup /loop dynamic mode description, now including the base tool description for scheduling loop iterations with sentinel handling.
++- Skill: /loop self-pacing mode — Added extension point for additional info when stopping the loop.
++- Skill: Dynamic pacing loop execution — Replaced fixed tick summary label with a configurable confirmation message; added extension point for additional info when stopping the loop.
++
+ # [2.1.104](https://github.com/Piebald-AI/claude-code-system-prompts/commit/7015f84)
+ 
+ _+8 tokens_
+ 
+ - System Prompt: Communication style — Renamed section heading from "Communication style" to "Text output (does not apply to tool calls)" to clarify that the guidelines apply only to text output, not tool calls.
+ 
+ # [2.1.101](https://github.com/Piebald-AI/claude-code-system-prompts/commit/eb92596)
+ 
+ _+4,676 tokens_
+ 
+ - **NEW:** System Prompt: Autonomous loop check — Added behavior for autonomous timer-based invocations, guiding Claude to continue established work, maintain PRs, and handle repeated idle checks while the user is away.
+ - **NEW:** System Reminder: Loop wakeup not scheduled — Added instructions for handling a /loop dynamic mode wakeup that was not scheduled, including when to re-issue with the prompt field set.
+ - **NEW:** Tool Description: ScheduleWakeup (/loop dynamic mode) — Added description for scheduling the next iteration in /loop dynamic (self-paced) mode, including sentinel handling for autonomous loops.
+ - **NEW:** Tool Description: Snooze (delay and reason guidance) — Added guidance on choosing snooze delay relative to the 5-minute prompt cache TTL and writing informative reason fields.
+ - **NEW:** Skill: /insights report output — Added formatting and display instructions for insights usage report results after the user runs the /insights slash command.
+ - **NEW:** Skill: /loop cloud-first scheduling offer — Added a decision tree for offering cloud-based scheduling before falling back to local session loops in the /loop command.
+ - **NEW:** Skill: /loop self-pacing mode — Added instructions for self-pacing a recurring loop by arming event monitors as primary wake signals and scheduling fallback heartbeat delays between iterations.
+ - **NEW:** Skill: /loop slash command (dynamic mode) — Added parsing logic for scheduling recurring or dynamically self-paced loop executions.
+ - **NEW:** Skill: Dynamic pacing loop execution — Added step-by-step instructions for executing a dynamic pacing loop that runs tasks, arms persistent monitors for event-gated waits, schedules fallback heartbeat ticks, and handles task notifications.
+ - **NEW:** Skill: Schedule recurring cron and execute immediately (compact) — Added compact instructions for creating a recurring cron job, confirming the schedule, and immediately executing the parsed prompt.
+ - **NEW:** Skill: Schedule recurring cron and run immediately — Added instructions to convert an interval to a cron expression, schedule a recurring task, confirm to the user, and immediately execute without waiting for the first cron fire.
+ - Skill: Build Claude API and SDK apps — Expanded trigger rules to include debugging, optimizing, and improving Claude features; added prompt caching as a default for apps built with this skill; added trigger for prompt caching and cache hit rate questions in any Anthropic SDK project.
+ - Skill: /loop slash command — Added extension points for additional parsing notes and additional confirmation info; minor restructuring of parsing and confirmation steps.
+ - System Prompt: Fork usage guidelines — Relaxed the "don't peek" rule: removed the exception allowing users to explicitly request a progress check; now unconditionally prohibits reading or tailing fork output files.
+ 
+ # [2.1.100](https://github.com/Piebald-AI/claude-code-system-prompts/commit/0e00200)
+ 
+ _-845 tokens_
+ 
+ - **REMOVED:** System Prompt: Exploratory questions — analyze before implementing — Removed instructions for Claude to respond to open-ended questions with analysis, options, and tradeoffs instead of jumping to implementation.
+diff --git a/README.md b/README.md
+index a94efd1..c9b611a 100644
+--- a/README.md
++++ b/README.md
+@@ -7,61 +7,61 @@
+ 
+ ### Check out Piebald
+ We've released **Piebald**, the ultimate agentic AI developer experience. \
+ Download it and try it out for free!  **https://piebald.ai/**
+ 
+ <a href="https://piebald.ai/discord"><img src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Join our Discord"></a>
+ <a href="https://x.com/PiebaldAI"><img src="https://img.shields.io/badge/Follow%20%40PiebaldAI-000000?style=flat&logo=x&logoColor=white" alt="X"></a>
+ 
+ <sub>[**Scroll down for Claude Code's system prompts.**](#claude-code-system-prompts) :point_down:</sub>
+ 
+ </div>
+ </div>
+ 
+ <div align="left">
+ <a href="https://piebald.ai">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://piebald.ai/screenshot-dark.png">
+   <source media="(prefers-color-scheme: light)" srcset="https://piebald.ai/screenshot-light.png">
+   <img alt="hero" width="800" src="https://piebald.ai/screenshot-light.png">
+ </picture>
+ </a>
+ </div>
+ 
+ # Claude Code System Prompts
+ 
+ [![Mentioned in Awesome Claude Code](https://awesome.re/mentioned-badge.svg)](https://github.com/hesreallyhim/awesome-claude-code)
+ 
+ > [!important]
+ > **NEW (January 23, 2026): We've added all of Claude Code's ~40 system reminders to this list&mdash;see [System Reminders](#system-reminders).**
+ 
+-This repository contains an up-to-date list of all Claude Code's various system prompts and their associated token counts as of **[Claude Code v2.1.105](https://www.npmjs.com/package/@anthropic-ai/claude-code/v/2.1.105) (April 13th, 2026).**  It also contains a [**CHANGELOG.md**](./CHANGELOG.md) for the system prompts across 149 versions since v2.0.14.  From the team behind [<img src="https://github.com/Piebald-AI/piebald/raw/main/assets/logo.svg" width="15"> **Piebald.**](https://piebald.ai/)
++This repository contains an up-to-date list of all Claude Code's various system prompts and their associated token counts as of **[Claude Code v2.1.107](https://www.npmjs.com/package/@anthropic-ai/claude-code/v/2.1.107) (April 13th, 2026).**  It also contains a [**CHANGELOG.md**](./CHANGELOG.md) for the system prompts across 150 versions since v2.0.14.  From the team behind [<img src="https://github.com/Piebald-AI/piebald/raw/main/assets/logo.svg" width="15"> **Piebald.**](https://piebald.ai/)
+ 
+ **This repository is updated within minutes of each Claude Code release.  See the [changelog](./CHANGELOG.md), and follow [@PiebaldAI](https://x.com/PiebaldAI) on X for a summary of the system prompt changes in each release.**
+ 
+ > [!note]
+ > ⭐ **Star** this repository to get notified about new Claude Code versions.  For each new Claude Code version, we create a release on GitHub, which will notify all users who've starred the repository.
+ 
+ ---
+ 
+ Why multiple "system prompts?"
+ 
+ **Claude Code doesn't just have one single string for its system prompt.**
+ 
+ Instead, there are:
+ - Large portions conditionally added depending on the environment and various configs.
+ - Descriptions for builtin tools like `Write`, `Bash`, and `TodoWrite`, and some are fairly large.
+ - Separate system prompts for builtin agents like Explore and Plan.
+ - Numerous AI-powered utility functions, such as conversation compaction, `CLAUDE.md` generation, session title generation, etc. featuring their own systems prompts.
+ 
+ The result&mdash;110+ strings that are constantly changing and moving within a very large minified JS file.
+ 
+ > [!TIP]
+ > Want to **modify a particular piece of the system prompt** in your own Claude Code installation?  **Use [tweakcc](https://github.com/Piebald-AI/tweakcc).**  It&mdash;
+ > - lets you customize the the individual pieces of the system prompt as markdown files, and then
+ > - patches your npm-based or native (binary) Claude Code installation with them, and also
+ > - provides diffing and conflict management for when both you and Anthropic have conflicting modifications to the same prompt file.
+ 
+ ## Extraction
+ 
+ This repository contains the system prompts extracted using a script from the latest npm version of Claude Code.  As they're extracted directly from Claude Code's compiled source code, they're guaranteed to be exactly what Claude Code uses.  If you use [tweakcc](https://github.com/Piebald-AI/tweakcc) to customize the system prompts, it works in a similar way&mdash;it patches the exact same strings in your local installation as are extracted into this repository.
+ 
+@@ -244,60 +244,61 @@ Text for large system reminders.
+ - [System Reminder: Compact file reference](./system-prompts/system-reminder-compact-file-reference.md) (**57** tks) - Reference to file read before conversation summarization.
+ - [System Reminder: Exited plan mode](./system-prompts/system-reminder-exited-plan-mode.md) (**41** tks) - Notification when exiting plan mode.
+ - [System Reminder: File exists but empty](./system-prompts/system-reminder-file-exists-but-empty.md) (**27** tks) - Warning when reading an empty file.
+ - [System Reminder: File modified by user or linter](./system-prompts/system-reminder-file-modified-by-user-or-linter.md) (**97** tks) - Notification that a file was modified externally.
+ - [System Reminder: File opened in IDE](./system-prompts/system-reminder-file-opened-in-ide.md) (**37** tks) - Notification that user opened a file in IDE.
+ - [System Reminder: File shorter than offset](./system-prompts/system-reminder-file-shorter-than-offset.md) (**59** tks) - Warning when file read offset exceeds file length.
+ - [System Reminder: File truncated](./system-prompts/system-reminder-file-truncated.md) (**74** tks) - Notification that file was truncated due to size.
+ - [System Reminder: Hook additional context](./system-prompts/system-reminder-hook-additional-context.md) (**35** tks) - Additional context from a hook.
+ - [System Reminder: Hook blocking error](./system-prompts/system-reminder-hook-blocking-error.md) (**52** tks) - Error from a blocking hook command.
+ - [System Reminder: Hook stopped continuation prefix](./system-prompts/system-reminder-hook-stopped-continuation-prefix.md) (**12** tks) - Prefix for hook stopped continuation messages.
+ - [System Reminder: Hook stopped continuation](./system-prompts/system-reminder-hook-stopped-continuation.md) (**30** tks) - Message when a hook stops continuation.
+ - [System Reminder: Hook success](./system-prompts/system-reminder-hook-success.md) (**29** tks) - Success message from a hook.
+ - [System Reminder: Invoked skills](./system-prompts/system-reminder-invoked-skills.md) (**33** tks) - List of skills invoked in this session.
+ - [System Reminder: Lines selected in IDE](./system-prompts/system-reminder-lines-selected-in-ide.md) (**66** tks) - Notification about lines selected by user in IDE.
+ - [System Reminder: MCP resource no content](./system-prompts/system-reminder-mcp-resource-no-content.md) (**41** tks) - Shown when MCP resource has no content.
+ - [System Reminder: MCP resource no displayable content](./system-prompts/system-reminder-mcp-resource-no-displayable-content.md) (**43** tks) - Shown when MCP resource has no displayable content.
+ - [System Reminder: Malware analysis after Read tool call](./system-prompts/system-reminder-malware-analysis-after-read-tool-call.md) (**87** tks) - Instructions for analyzing malware without improving or augmenting it.
+ - [System Reminder: Memory file contents](./system-prompts/system-reminder-memory-file-contents.md) (**36** tks) - Contents of a memory file by path.
+ - [System Reminder: Nested memory contents](./system-prompts/system-reminder-nested-memory-contents.md) (**33** tks) - Contents of a nested memory file.
+ - [System Reminder: New diagnostics detected](./system-prompts/system-reminder-new-diagnostics-detected.md) (**35** tks) - Notification about new diagnostic issues.
+ - [System Reminder: Output style active](./system-prompts/system-reminder-output-style-active.md) (**32** tks) - Notification that an output style is active.
+ - [System Reminder: Plan file reference](./system-prompts/system-reminder-plan-file-reference.md) (**62** tks) - Reference to an existing plan file.
+ - [System Reminder: Plan mode is active (5-phase)](./system-prompts/system-reminder-plan-mode-is-active-5-phase.md) (**1297** tks) - Enhanced plan mode system reminder with parallel exploration and multi-agent planning.
+ - [System Reminder: Plan mode is active (iterative)](./system-prompts/system-reminder-plan-mode-is-active-iterative.md) (**936** tks) - Iterative plan mode system reminder for main agent with user interviewing workflow.
+ - [System Reminder: Plan mode is active (subagent)](./system-prompts/system-reminder-plan-mode-is-active-subagent.md) (**307** tks) - Simplified plan mode system reminder for sub agents.
+ - [System Reminder: Plan mode re-entry](./system-prompts/system-reminder-plan-mode-re-entry.md) (**236** tks) - System reminder sent when the user enters Plan mode after having previously exited it either via shift+tab or by approving Claude's plan.
+ - [System Reminder: Session continuation](./system-prompts/system-reminder-session-continuation.md) (**37** tks) - Notification that session continues from another machine.
+ - [System Reminder: Task tools reminder](./system-prompts/system-reminder-task-tools-reminder.md) (**123** tks) - Reminder to use task tracking tools.
+ - [System Reminder: Team Coordination](./system-prompts/system-reminder-team-coordination.md) (**250** tks) - System reminder for team coordination.
+ - [System Reminder: Team Shutdown](./system-prompts/system-reminder-team-shutdown.md) (**136** tks) - System reminder for team shutdown.
++- [System Reminder: Thinking frequency tuning](./system-prompts/system-reminder-thinking-frequency-tuning.md) (**119** tks) - Instructs Claude to treat system-reminder tags as harness instructions and calibrate thinking frequency based on task complexity.
+ - [System Reminder: TodoWrite reminder](./system-prompts/system-reminder-todowrite-reminder.md) (**98** tks) - Reminder to use TodoWrite tool for task tracking.
+ - [System Reminder: Token usage](./system-prompts/system-reminder-token-usage.md) (**39** tks) - Current token usage statistics.
+ - [System Reminder: USD budget](./system-prompts/system-reminder-usd-budget.md) (**42** tks) - Current USD budget statistics.
+ - [System Reminder: Ultraplan mode](./system-prompts/system-reminder-ultraplan-mode.md) (**437** tks) - System reminder for using Ultraplan mode to create a detailed implementation plan with multi-agent exploration and critique.
+ - [System Reminder: Verify plan reminder](./system-prompts/system-reminder-verify-plan-reminder.md) (**47** tks) - Reminder to verify completed plan.
+ 
+ ### Builtin Tool Descriptions
+ 
+ - [Tool Description: AskUserQuestion](./system-prompts/tool-description-askuserquestion.md) (**287** tks) - Tool description for asking user questions.
+ - [Tool Description: Computer](./system-prompts/tool-description-computer.md) (**161** tks) - Main description for the Chrome browser computer automation tool.
+ - [Tool Description: Config](./system-prompts/tool-description-config.md) (**275** tks) - Tool for getting and setting Claude Code configuration settings, with usage instructions and a list of configurable settings.
+ - [Tool Description: CronCreate](./system-prompts/tool-description-croncreate.md) (**948** tks) - Describes the CronCreate tool for enqueuing one-shot or recurring cron-based jobs with jitter and off-minute scheduling guidance.
+ - [Tool Description: Edit](./system-prompts/tool-description-edit.md) (**202** tks) - Tool for performing exact string replacements in files.
+ - [Tool Description: EnterPlanMode](./system-prompts/tool-description-enterplanmode.md) (**878** tks) - Tool description for entering plan mode to explore and design implementation approaches.
+ - [Tool Description: EnterWorktree](./system-prompts/tool-description-enterworktree.md) (**565** tks) - Tool description for the EnterWorktree tool.
+ - [Tool Description: ExitPlanMode](./system-prompts/tool-description-exitplanmode.md) (**417** tks) - Description for the ExitPlanMode tool, which presents a plan dialog for the user to approve.
+ - [Tool Description: ExitWorktree](./system-prompts/tool-description-exitworktree.md) (**527** tks) - Roughly, the reverse of the ExitWorktree.
+ - [Tool Description: Grep](./system-prompts/tool-description-grep.md) (**300** tks) - Tool description for content search using ripgrep.
+ - [Tool Description: LSP](./system-prompts/tool-description-lsp.md) (**255** tks) - Description for the LSP tool.
+ - [Tool Description: NotebookEdit](./system-prompts/tool-description-notebookedit.md) (**121** tks) - Tool description for editing Jupyter notebook cells.
+ - [Tool Description: PowerShell](./system-prompts/tool-description-powershell.md) (**1455** tks) - Describes the PowerShell command execution tool with syntax guidance, timeout settings, and instructions to prefer specialized tools over PowerShell for file operations.
+ - [Tool Description: ReadFile](./system-prompts/tool-description-readfile.md) (**449** tks) - Tool description for reading files.
+ - [Tool Description: SendMessageTool](./system-prompts/tool-description-sendmessagetool.md) (**362** tks) - Agent teams version of SendMessageTool.
+ - [Tool Description: Skill](./system-prompts/tool-description-skill.md) (**326** tks) - Tool description for executing skills in the main conversation.
+ - [Tool Description: TaskCreate](./system-prompts/tool-description-taskcreate.md) (**499** tks) - Tool description for TaskCreate tool.
+ - [Tool Description: TeamDelete](./system-prompts/tool-description-teamdelete.md) (**154** tks) - Tool description for the TeamDelete tool.
+ - [Tool Description: TeammateTool](./system-prompts/tool-description-teammatetool.md) (**1585** tks) - Tool for managing teams and coordinating teammates in a swarm.
+ - [Tool Description: TodoWrite](./system-prompts/tool-description-todowrite.md) (**2037** tks) - Tool description for creating and managing task lists.
+ - [Tool Description: WebFetch](./system-prompts/tool-description-webfetch.md) (**297** tks) - Tool description for web fetch functionality.
+ - [Tool Description: WebSearch](./system-prompts/tool-description-websearch.md) (**321** tks) - Tool description for web search functionality.

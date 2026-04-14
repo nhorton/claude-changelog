@@ -2,7 +2,7 @@
 
 ## Objective
 
-Analyze the raw official changelog and Piebald string diffs to produce a detailed changelog file that documents official changes, implementation details, and unannounced changes.
+Analyze the raw official changelog and extracted prompt diffs to produce a detailed changelog file that documents official changes, implementation details, and unannounced changes.
 
 ## Task
 
@@ -14,12 +14,12 @@ Read the raw data from the gather_sources step and create the final detailed cha
    - Load the official changelog from the dataroom
    - Understand what Anthropic announced for this release
 
-2. **Read the Piebald diff**
+2. **Read the prompt diff**
    - Load the full diff from the dataroom
    - Build an inventory of every distinct change in the diff (file-by-file, hunk-by-hunk)
 
 3. **Map official changes to diff evidence**
-   - For each item in the official changelog, find the corresponding changes in the Piebald diff
+   - For each item in the official changelog, find the corresponding changes in the prompt diff
    - Note which diff hunks are "claimed" by official changelog items
 
 4. **Identify unannounced changes**
@@ -52,7 +52,7 @@ Present it as-is, formatted cleanly in markdown.]
 ### [Official change title/summary 1]
 
 [Analysis of what this change means at the implementation level.
-Reference specific files and diff hunks from the Piebald data.]
+Reference specific files and diff hunks as evidence.]
 
 **Evidence from extracted strings:**
 > [Quoted diff context showing the actual change]
@@ -86,7 +86,7 @@ that don't introduce user-facing functionality.]
 ## Noise to Ignore
 
 - **`ccVersion:` frontmatter bumps**: Every changed file has a `ccVersion:` line updated to the current version. These are metadata, not substantive changes. Skip them.
-- The diff is pre-filtered to exclude Piebald repo metadata (CHANGELOG.md, README.md, etc.)
+- The diff is pre-filtered to exclude upstream repo metadata (CHANGELOG.md, README.md, etc.)
 
 ## Handling Missing Official Entries
 
