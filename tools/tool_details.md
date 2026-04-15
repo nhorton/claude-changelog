@@ -1,4 +1,4 @@
-v2.1.105
+v2.1.107
 
 # Built-in Tool Details
 
@@ -393,10 +393,6 @@ Create, update, list, or run scheduled remote agents (triggers) that execute on 
 
 Build, debug, and optimize Claude API / Anthropic SDK apps. Apps built with this skill should include prompt caching. Triggers when: code imports `anthropic`/`@anthropic-ai/sdk`; user asks to use Claude API, Anthropic SDKs, or Managed Agents (`/v1/agents`, `/v1/sessions`); user asks to add, modify, debug, optimize, or improve a Claude feature (prompt caching, cache hit rate, adaptive thinking, compaction, code_execution, batch, files API, citations, memory tool) or a Claude model (Opus/Sonnet/Haiku); or user asks about prompt caching / cache hit rate in any Anthropic SDK project. Does NOT trigger when: file imports non-Anthropic SDK, filename signals another provider, code is provider-neutral, or task is general programming.
 
-### frontend-design
-
-Create distinctive, production-grade frontend interfaces with high design quality. Use when the user asks to build web components, pages, or applications. Generates creative, polished code that avoids generic AI aesthetics.
-
 ---
 
 <!-- ============================================================ -->
@@ -430,6 +426,7 @@ Executes a given bash command and returns its output. Working directory persists
   - Read files: use Read (NOT cat/head/tail)
   - Edit files: use Edit (NOT sed/awk)
   - Write files: use Write (NOT echo >/cat <<EOF)
+  - Communication: output text directly (NOT echo/printf)
 - To rerun a prior command exactly, emit `{rerun:'bN'}` from the result footer instead of retyping.
 - Always quote file paths containing spaces with double quotes.
 - Try to maintain cwd by using absolute paths and avoiding `cd`.
@@ -529,6 +526,7 @@ Reads a file from the local filesystem. Can read files, images, PDFs (with pages
 - Can read PDF files. For large PDFs (more than 10 pages), you MUST provide the `pages` parameter. Reading a large PDF without it will fail.
 - Can read Jupyter notebooks (.ipynb) — returns all cells with their outputs.
 - Can only read files, not directories. Use `ls` via Bash for directories.
+- You will regularly be asked to read screenshots. If the user provides a path to a screenshot, ALWAYS use this tool to view the file at the path. This tool will work with all temporary file paths.
 - If you read a file that exists but has empty contents, you will receive a system reminder warning in place of file contents.
 - Do NOT re-read a file you just edited to verify — Edit/Write would have errored if the change failed, and the harness tracks file state.
 
@@ -550,6 +548,7 @@ Execute a skill within the main conversation. Skills provide specialized capabil
 - NEVER mention a skill without actually calling this tool.
 - Do not invoke a skill that is already running.
 - Do not use this tool for built-in CLI commands (like /help, /clear, etc.).
+- If you see a `<command-name>` tag in the current conversation turn, the skill has ALREADY been loaded — follow the instructions directly instead of calling this tool again.
 
 ### ToolSearch
 
@@ -600,7 +599,7 @@ Outside a git repository: delegates to WorktreeCreate/WorktreeRemove hooks for V
 ```
 
 **Behavioral Instructions**
-- Use ONLY when the user explicitly says "worktree" (e.g., "start a worktree", "work in a worktree").
+- Use ONLY when the user explicitly says "worktree" (e.g., "start a worktree", "work in a worktree"), OR when CLAUDE.md or memory instructions direct you to work in a worktree for the current task.
 - Do NOT use when: user asks to create/switch branches (use git commands), user asks to fix a bug or work on a feature (use normal git workflow unless they specifically mention worktrees).
 - Must be in a git repository OR have WorktreeCreate/WorktreeRemove hooks configured.
 - Must not already be in a worktree (unless entering an existing one via `path`).

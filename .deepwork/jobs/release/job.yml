@@ -42,37 +42,13 @@ step_arguments:
     description: "Whether tool inventory files were updated for this version (yes/no/skipped — skipped if not running the target version)"
     type: string
 
+  - name: tool_inventory_diff
+    description: "Diff of all tools/ file changes made during the tool inventory update (tool details, agent access matrix, CLI help). Contains 'No tool inventory changes' if nothing changed."
+    type: file_path
+
   - name: changelog_file
     description: "The final detailed changelog file at releases/<version>_changes.md"
     type: file_path
-
-  - name: blog_post_file
-    description: "The blog post file at releases/<version>_blog.md"
-    type: file_path
-    review:
-      strategy: individual
-      instructions: |
-        Evaluate the blog post against these criteria:
-
-        - **Four sections present**: Overview, Secret Changes, Details on Public
-          Changes, Public Changelog.
-
-        - **Overview quality**: Should lead with the biggest change(s) and be
-          compelling enough to hook a developer reader. Should not just list
-          everything.
-
-        - **Secret Changes accuracy**: Every item must be genuinely undocumented
-          (not in the official changelog). Cross-check against the Official
-          Changelog Entry in the changelog_file. This section comes before
-          the public details because it's the unique value of the blog.
-
-        - **Details on Public Changes**: Each entry should be interesting and
-          substantive, not just a restatement of the changelog. Should explain
-          *why* a developer would care.
-
-        - **Public Changelog categorization**: Every official changelog item
-          should appear under one of the 12 standard categories. No items
-          should be missing or miscategorized.
     review:
       strategy: individual
       instructions: |
@@ -85,8 +61,8 @@ step_arguments:
           faithfully reproduce the official changelog text without editorializing.
 
         - **Details section depth**: The "Details of Official Changes" section should
-          reference specific diffs from the Piebald data to add context beyond what
-          the official changelog says. It should not just repeat the official text.
+          reference specific prompt diffs to add context beyond what the official
+          changelog says. It should not just repeat the official text.
 
         - **Unannounced section correctness**: The "Unannounced Changes" section should
           only contain changes that are genuinely NOT mentioned in the official changelog.
@@ -96,9 +72,67 @@ step_arguments:
         - **Evidence-based**: Claims in the Details and Unannounced sections should
           reference specific file changes or string diffs as evidence.
 
+  - name: investigation_file
+    description: "Deep investigation notes at releases/<version>_investigation.md with technical analysis of significant changes"
+    type: file_path
+    review:
+      strategy: individual
+      instructions: |
+        Evaluate the investigation notes against these criteria:
+
+        - **Tier structure present**: The file should have Tier 1 (deep dives) and
+          Tier 2 (quick context) sections with changes properly triaged.
+
+        - **Tier 1 depth**: Each Tier 1 entry should include technical mechanism,
+          impact assessment, non-obvious implications, and key evidence. Entries
+          that merely restate the diff without adding insight are insufficient.
+
+        - **Tier 1 count**: There should be 3-6 Tier 1 entries. Fewer suggests
+          under-investigation; more suggests poor triage.
+
+        - **Actionable for blog step**: The notes should contain enough specific
+          detail (mechanisms, root causes, attack vectors) that the blog post
+          step can write with real depth without needing to re-investigate.
+
+  - name: blog_post_file
+    description: "The blog post file at releases/<version>_blog.md"
+    type: file_path
+    review:
+      strategy: individual
+      instructions: |
+        Evaluate the blog post against these criteria:
+
+        - **Frontmatter valid**: The file starts with YAML frontmatter containing
+          `title` (~60 chars max), `version_number` (exact version string), and
+          `social_summary` (under 280 characters). All three fields must be present.
+
+        - **Four sections present**: The post MUST contain all four sections:
+          Overview, Secret Changes, Details on Public Changes, and Public Changelog.
+
+        - **Depth standard met**: Major items should explain the *mechanism*, not
+          just the *fact*. For security fixes, the attack vector should be described.
+          For performance fixes, the root cause should be explained. For new tools,
+          the architecture and cost implications should be covered. Entries that
+          merely restate the changelog without adding insight are insufficient.
+
+        - **Secret Changes sourced from investigation**: The Secret Changes section
+          should draw from the investigation notes for Tier 1 items, not just
+          repeat the changelog's Unannounced Changes section verbatim.
+
+        - **Public Changelog uses standard categories**: The final section should
+          organize official changelog items under the 12 standard categories
+          (Permissions & Security, Loop/Scheduling, Memory & Dream, etc.), not
+          reproduce the flat list from the official changelog.
+
+        - **No internal source references**: The blog must not mention "Piebald",
+          "Piebald-AI", or any internal data-gathering tooling. Refer to prompt
+          changes generically (e.g., "the prompt diff reveals", "examining the
+          prompt changes", "the system prompt layer"). The audience doesn't need
+          to know where the diffs come from.
+
 workflows:
   make_detailed_changelog:
-    summary: "Scrape official changelog and Piebald diffs, then write a detailed release changelog"
+    summary: "Scrape official changelog and prompt diffs, then write a detailed release changelog"
     common_job_info_provided_to_all_steps_at_runtime: |
       This workflow produces detailed changelogs for Claude Code releases that go
       beyond the official announcements. It combines three sources of information:
@@ -108,9 +142,9 @@ workflows:
          - https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
          - https://github.com/anthropics/claude-code/releases
 
-      2. **Extracted strings diffs** from Piebald-AI/claude-code-system-prompts,
-         which contains all strings extracted from each Claude Code version,
-         tagged by version number.
+      2. **Extracted strings diffs** from a third-party repo that extracts all
+         system prompt strings from each Claude Code version, tagged by version
+         number.
 
       3. **Analysis** comparing the two to identify unannounced changes.
 
@@ -205,13 +239,43 @@ workflows:
             behavioral instructions have changed
           - Update the version number on line 1
 
-          After both Phase 2 and Phase 3 complete, output "yes" if any file
-          was changed, "no" if everything was already current.
+          **Phase 4 — CLI help output (run after Phases 1-3)**
+
+          Capture the current `claude --help` output and compare it against
+          `tools/cli_help.md`. Update the file if anything changed (new flags,
+          removed flags, changed descriptions, new commands). Update the
+          version number on line 1 regardless of changes.
+
+          ```bash
+          claude --help
+          ```
+
+          Replace the content inside the code fence in `tools/cli_help.md`
+          with the current output. The file structure is: version on line 1,
+          a description paragraph, then the help output in a code fence.
+
+          **Phase 5 — Generate inventory diff**
+
+          After all phases complete, generate a diff of all changes made to
+          `tools/` during this step and save it to
+          `releases/<version>_changes_dataroom/tool_inventory_diff.patch`:
+
+          ```bash
+          git diff -- tools/ > releases/<version>_changes_dataroom/tool_inventory_diff.patch
+          ```
+
+          If the diff is empty (no changes), write "No tool inventory changes"
+          to the file.
+
+          Output tool_files_updated as "yes" if any file in `tools/` was
+          changed, "no" if everything was already current.
         inputs:
           version:
             required: false
         outputs:
           tool_files_updated:
+            required: true
+          tool_inventory_diff:
             required: true
 
       - name: gather_sources
@@ -281,7 +345,7 @@ workflows:
           published. Do not editorialize — present it as-is, formatted cleanly.
 
           ### 3. Details of Official Changes
-          For each change mentioned in the official changelog, dig into the Piebald
+          For each change mentioned in the official changelog, dig into the prompt
           diff to find the specific string/prompt changes that implement it. Add
           context about what actually changed at the implementation level. Reference
           specific files and diff hunks as evidence.
@@ -290,7 +354,7 @@ workflows:
           evidence and analysis beneath each.
 
           ### 4. Unannounced Changes
-          Scan the entire Piebald diff for changes that are NOT covered by any
+          Scan the entire prompt diff for changes that are NOT covered by any
           item in the official changelog. These are the changes Anthropic shipped
           but didn't announce.
 
@@ -332,11 +396,148 @@ workflows:
           changelog_file:
             required: true
 
+      - name: investigate_changes
+        instructions: |
+          Read the changelog file from the previous step and deeply investigate
+          the most significant changes to build technical understanding that
+          will make the blog post substantive and authoritative.
+
+          **Output file**: `releases/<version>_investigation.md`
+
+          ## Objective
+
+          The changelog step identified WHAT changed. This step investigates
+          WHY it matters, HOW it works technically, and WHAT the broader
+          implications are. The goal is to produce research notes that the
+          blog post step can draw from to write with real depth — not just
+          restate the diff.
+
+          ## Process
+
+          ### 1. Triage changes by investigation priority
+
+          Read the changelog file and classify each change into tiers:
+
+          - **Tier 1 — Deep dive** (3-6 changes): Major new capabilities,
+            security fixes, architectural shifts, or changes with non-obvious
+            implications. These get full investigation with explore agents.
+          - **Tier 2 — Quick context** (5-10 changes): Interesting fixes or
+            improvements that benefit from a paragraph of context but don't
+            need agent research.
+          - **Tier 3 — Pass-through**: Minor fixes, prompt tweaks, UI polish.
+            No investigation needed — the changelog description suffices.
+
+          ### 2. Launch explore agents for Tier 1 changes (parallel)
+
+          For each Tier 1 change, spawn an Explore agent (or general-purpose
+          agent with WebSearch for external research) to investigate. Run
+          these in parallel. Each agent should be briefed on:
+          - What the change is (quote the relevant diff)
+          - What to investigate (see investigation angles below)
+          - What to report back (specific findings, not summaries)
+
+          **Investigation angles per change type:**
+
+          **Security fixes:**
+          - Search for CVE numbers associated with the vulnerability
+          - Research the attack vector: what could an attacker do, what
+            interaction was required, what was the blast radius?
+          - Identify the fix mechanism (e.g., parameterized execution vs
+            shell interpolation)
+          - Check if security researchers or blogs have written about it
+          - Assess: is this a mandatory upgrade for certain environments?
+
+          **New tools or capabilities:**
+          - How does the tool work technically? (schema, parameters, behavior)
+          - What existing tools does it interact with or replace?
+          - What are the token/cost implications? (schema size added to every
+            request, cache behavior, quota impact)
+          - What user workflows does this enable that weren't possible before?
+          - Are there non-obvious constraints or edge cases?
+
+          **Performance fixes:**
+          - What was the root cause? (e.g., memory leak mechanism, quadratic
+            behavior, missing cleanup)
+          - What symptoms did users experience?
+          - What's the fix mechanism?
+          - Search for community reports of the issue (GitHub issues, forums)
+
+          **Enterprise/infrastructure changes:**
+          - What pain point does this solve? (specific tools/proxies affected)
+          - What was the previous workaround?
+          - Who benefits most? (solo devs, enterprise teams, CI environments)
+
+          **Behavioral/prompt changes:**
+          - What philosophy or design principle does the change reflect?
+          - How does it change the user experience concretely?
+          - Are there interesting heuristics or decision logic worth calling out?
+
+          ### 3. Compile Tier 2 quick context
+
+          For Tier 2 changes, write a short paragraph of context without
+          spawning agents. Use your existing knowledge and the diff content
+          to explain why the change matters.
+
+          ### 4. Write investigation notes
+
+          Compile all findings into the output file, organized by change:
+
+          ```markdown
+          # Investigation Notes — Claude Code <version>
+
+          ## Tier 1: Deep Dives
+
+          ### <Change title>
+          **Category**: <standard category>
+          **Investigation summary**: <2-3 sentence overview of findings>
+
+          **Technical mechanism**: <How does this work? What's the architecture?>
+
+          **Impact assessment**: <Who does this affect? How much does it matter?>
+
+          **Non-obvious implications**: <What did the investigation reveal that
+          isn't apparent from reading the diff alone?>
+
+          **Key evidence**: <Quotes from diffs, CVE references, community reports>
+
+          ---
+          (repeat for each Tier 1 change)
+
+          ## Tier 2: Quick Context
+
+          ### <Change title>
+          <1-2 paragraphs of context>
+
+          ---
+          (repeat for each Tier 2 change)
+          ```
+
+          ## Quality Bar
+
+          The investigation is good enough when a reader of the blog post would
+          come away understanding the *mechanism* behind each major change, not
+          just that it happened. For security fixes, they should understand the
+          attack vector. For new tools, they should understand the architecture
+          and cost. For performance fixes, they should understand the root cause.
+        inputs:
+          changelog_file:
+            required: true
+          raw_changelog:
+            required: true
+          raw_piebald_diff:
+            required: true
+          resolved_version:
+            required: true
+        outputs:
+          investigation_file:
+            required: true
+
       - name: write_blog_post
         instructions: |
-          Read the changelog file from the previous step and create a blog post
-          aimed at developers who want to know what's new in this Claude Code
-          release.
+          Read the changelog file and investigation notes, then create a blog
+          post aimed at developers who want to understand what's new in this
+          Claude Code release — not just what changed, but why it matters and
+          how it works.
 
           **Output file**: `releases/<version>_blog.md`
           (Use the resolved_version for the filename.)
@@ -374,10 +575,14 @@ workflows:
           ### 2. Secret Changes
 
           Document the unannounced changes with solid detail. Use the
-          "Unannounced Changes" section from the changelog file as your source.
+          "Unannounced Changes" section from the changelog file as your source,
+          enriched by the investigation notes for Tier 1 items.
+
           For each:
           - Describe what changed in plain language
           - Explain the practical impact on users
+          - **Explain the technical mechanism** — how does it actually work?
+            Draw from the investigation notes to go beyond surface description.
           - Quote the key diff evidence
           - Categorize it using the standard categories from the common job info
 
@@ -387,12 +592,22 @@ workflows:
           ### 3. Details on Public Changes
 
           Pick the most interesting officially-announced changes and write them
-          up in a way that's engaging to developers. Each entry should:
+          up with real depth. Each entry should:
           - Have a descriptive heading
           - Explain what changed and *why a developer would care*
-          - Include usage examples where applicable (especially for new prompts
-            or skills that introduce usable functionality)
+          - **Explain the root cause or mechanism** — for bug fixes, what was
+            actually broken and how? For security fixes, what was the attack
+            vector and what environments are affected? For performance fixes,
+            what was the root cause of the degradation?
+          - Include usage examples where applicable
           - Reference specific diff evidence where it adds value
+          - **For security fixes**: include CVE numbers if available, describe
+            the attack vector, assess whether this is a mandatory upgrade
+          - **For performance fixes**: explain the root cause (e.g., "the virtual
+            scroller retained historical snapshots causing quadratic memory growth")
+          - **For enterprise features**: explain the specific pain point solved
+            and who benefits (e.g., "teams behind Zscaler/Netskope proxies no
+            longer need to manually convert certs to PEM format")
 
           Don't cover everything — be selective. 3-8 entries depending on the
           size of the release. Skip trivial fixes and minor prompt tuning unless
@@ -410,13 +625,55 @@ workflows:
 
           This gives readers a categorized, priority-sorted view that's easier
           to scan than the flat list Anthropic publishes.
+
+          ## Depth Standard
+
+          The blog post should read like an informed practitioner explaining to
+          peers — not a changelog reformatter. For each major item, a reader
+          should understand the *mechanism*, not just the *fact*. Compare:
+
+          - **Shallow**: "Fixed a memory leak in long sessions."
+          - **Deep**: "The virtual scroller was retaining dozens of historical
+            copies of the message list. As conversation history grew, these
+            snapshots caused quadratic memory growth. The fix aggressively
+            cleans up AppState for completed tasks."
+
+          - **Shallow**: "Fixed a command injection vulnerability."
+          - **Deep**: "The POSIX `which` fallback constructed shell commands
+            via template literals including the TERMINAL env var. An attacker
+            could plant a malicious .env in a repo to get code execution on
+            startup with zero interaction. The fix switches to parameterized
+            execution."
+
+          Use the investigation notes to achieve this depth. If the investigation
+          didn't cover something important, do additional research inline.
+
+          ## Tool & CLI Changes
+
+          If a `tool_inventory_diff` input is provided and contains actual diff
+          content (not just "No tool inventory changes"), read it and incorporate
+          any interesting changes into the blog post. This diff shows changes to:
+          - `tools/tool_details.md` — built-in tool descriptions, parameters, and
+            behavioral instructions
+          - `tools/tools_by_agent.md` — which tools each sub-agent type can access
+          - `tools/cli_help.md` — CLI flags, commands, and option descriptions
+
+          Tool and CLI changes are a valuable source of unannounced changes —
+          new CLI flags, changed tool parameters, or shifted sub-agent access
+          often aren't mentioned in the official changelog. Treat significant
+          tool/CLI changes the same as prompt diff findings: describe what
+          changed, explain the impact, and categorize them.
         inputs:
           changelog_file:
+            required: true
+          investigation_file:
             required: true
           raw_changelog:
             required: true
           raw_piebald_diff:
             required: true
+          tool_inventory_diff:
+            required: false
           resolved_version:
             required: true
         outputs:
